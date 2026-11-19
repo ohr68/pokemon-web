@@ -1,0 +1,102 @@
+import { useQuery } from '@tanstack/react-query'
+import { useAuth } from 'react-oidc-context'
+import { Seo } from '@/components/seo.tsx'
+import { PageLoading } from '@/components/page-loading.tsx'
+import { Spinner } from '@/components/ui/spinner.tsx'
+import { Button } from '@/components/ui/button.tsx'
+import { fetchMe, fetchMyPokemon } from '@/api/pokehub/trainer.ts'
+import { useMyProgress } from '@/hooks/use-my-progress.ts'
+import { getProblem } from '@/lib/pokehub-api.ts'
+import { signIn } from '@/lib/auth.ts'
+import { OwnedPokemonCard } from './owned-pokemon-card.tsx'
+import { PokedexProgress } from './pokedex-progress.tsx'
+import { StarterPicker } from './starter-picker.tsx'
+
+export function MyPokemon () {
+  const auth = useAuth()
+
+  // Right after registration the trainer doesn't exist yet (404): it's created from the
+  // UserRegistered event a few seconds later, so keep checking until it appears.
+  const trainer = useQuery({
+    queryKey: ['pokehub', 'me', 'trainer'],
+    queryFn: fetchMe,
+    enabled: auth.isAuthenticated,
+    retry: false,
+    refetchInterval: (query) => getProblem(query.state.error)?.status === 404 ? 3000 : false
+  })
+
+  const hasStarter = trainer.data?.starterSpeciesId != null
+
+  const pokemon = useQuery({
+    queryKey: ['pokehub', 'me', 'pokemon'],
+    queryFn: fetchMyPokemon,
+    enabled: hasStarter
+  })
+
+  const progress = useMyProgress()
+
+  if (auth.isLoading || (auth.isAuthenticated && trainer.isLoading)) {
+    return <PageLoading />
+  }
+
+  // Shown instead of redirecting automatically: an automatic sign-in here would race
+  // with signing out from this page.
+  if (!auth.isAuthenticated) {
+    return (
+      <div className='mx-auto flex max-w-md flex-col items-center gap-4 rounded-xl border p-8 text-center'>
+        <h1 className='text-xl font-semibold'>Meus Pokémons</h1>
+        <p className='text-sm text-muted-foreground'>
+          Sign in to choose your starter and follow your Pokédex.
+        </p>
+        <Button onClick={() => signIn({ returnTo: '/my-pokemon' })}>Sign in</Button>
+      </div>
+    )
+  }
+
+  const isPreparing = getProblem(trainer.error)?.status === 404
+
+  return (
+    <>
+      <Seo title='Meus Pokémons' description='Your trainer, starter and Pokémon' name='pokemon.app' type='user' />
+
+      <div className='mx-auto flex w-full max-w-6xl flex-col gap-6'>
+        <div className='flex flex-col gap-1'>
+          <h1 className='text-2xl font-semibold'>
+            {trainer.data ? `${trainer.data.name}'s Pokémon` : 'Meus Pokémons'}
+          </h1>
+        </div>
+
+        {isPreparing && (
+          <div className='flex items-center gap-3 rounded-xl border p-6'>
+            <Spinner className='size-5' />
+            <span>Preparing your trainer card... this takes a few seconds after signing up.</span>
+          </div>
+        )}
+
+        {trainer.isError && !isPreparing && (
+          <p className='text-destructive'>Could not load your trainer. Try again later.</p>
+        )}
+
+        {trainer.data && !hasStarter && <StarterPicker />}
+
+        {hasStarter && (
+          <>
+            {progress.data && <PokedexProgress progress={progress.data} />}
+
+            {pokemon.isLoading && <PageLoading />}
+
+            {pokemon.data?.length === 0 && (
+              <p className='rounded-xl border p-6 text-center text-muted-foreground'>
+                No Pokémon with you right now. Catching them comes with the games!
+              </p>
+            )}
+
+            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
+              {pokemon.data?.map((owned) => <OwnedPokemonCard key={owned.id} pokemon={owned} />)}
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  )
+}

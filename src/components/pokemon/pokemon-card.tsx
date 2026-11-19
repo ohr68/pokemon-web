@@ -6,6 +6,7 @@ import { AnimatedBorder } from '@/components/animated-border.tsx'
 import { PokemonImage } from '@/components/pokemon/pokemon-image.tsx'
 import { PokemonArtBackdrop } from '@/components/pokemon/pokemon-art-backdrop.tsx'
 import { NavLink } from 'react-router-dom'
+import { CaughtMark } from '@/components/pokemon/caught-mark.tsx'
 import { getTypeStyle } from '@/lib/pokemon-types.ts'
 
 export interface PokemonCardProps {
@@ -13,17 +14,20 @@ export interface PokemonCardProps {
   name: string
   imageUrl: string
   types: Array<TypeSlot>
+  // Set for signed-in trainers who have caught this species.
+  caught?: boolean
 }
 
-export function PokemonCard ({ id, name, imageUrl, types }: PokemonCardProps) {
+export function PokemonCard ({ id, name, imageUrl, types, caught = false }: PokemonCardProps) {
   return (
     <AnimatedBorder>
       <NavLink to={`/details/${name}`}>
         <Card key={id} className='border-0 rounded-lg bg-base cursor-pointer overflow-hidden pb-0'>
           <CardHeader className='flex flex-col justify-between space-y-0 pb-2'>
             <div className='flex flex-row items-center justify-between gap-2 w-full'>
-              <CardTitle className='min-w-0 truncate text-base font-semibold'>
-                {camelCase(name)}
+              <CardTitle className='flex min-w-0 items-center gap-1.5 text-base font-semibold'>
+                {caught && <CaughtMark />}
+                <span className='truncate'>{camelCase(name)}</span>
               </CardTitle>
               <span className='shrink-0 whitespace-nowrap text-base font-semibold'>{getFormattedNumber(id)}</span>
             </div>

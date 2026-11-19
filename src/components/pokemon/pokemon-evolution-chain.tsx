@@ -6,6 +6,7 @@ import { fetchEvolutionChain } from '@/api/fetch-evolution-chain.ts'
 import type { EvolutionChain } from '@/@types/evolution-chain.ts'
 import { camelCase, cn } from '@/lib/utils.ts'
 import { Spinner } from '@/components/ui/spinner.tsx'
+import { homeSprite } from '@/lib/sprites.ts'
 
 export interface PokemonEvolutionChainProps {
   url?: string
@@ -40,9 +41,6 @@ function toStages (chain: EvolutionChain): Array<Array<Stage>> {
 
   return stages
 }
-
-const spriteUrl = (id: number) =>
-  `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/${id}.png`
 
 export function PokemonEvolutionChain ({ url, currentName }: PokemonEvolutionChainProps) {
   const { data, isLoading } = useQuery({
@@ -82,7 +80,7 @@ export function PokemonEvolutionChain ({ url, currentName }: PokemonEvolutionCha
                   name === currentName && 'bg-muted ring-1 ring-border'
                 )}
               >
-                <img src={spriteUrl(id)} alt={name} loading='lazy' className='size-16 object-contain drop-shadow sm:size-20' />
+                <img src={homeSprite(id)} alt={name} loading='lazy' className='size-16 object-contain drop-shadow sm:size-20' />
                 <span className='max-w-full truncate text-xs font-semibold sm:text-sm'>{camelCase(name)}</span>
               </NavLink>
             ))}

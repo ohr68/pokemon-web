@@ -2,6 +2,7 @@ import { Separator } from '@radix-ui/react-separator'
 import { Home, List } from 'lucide-react'
 import { ModeToggle } from './theme/theme-toggle'
 import { NavLink } from './nav-link'
+import { AccountMenu } from './account-menu'
 import HeaderIcon from '@/assets/header-icon.svg'
 
 export function Header () {
@@ -18,7 +19,7 @@ export function Header () {
             <Home className='h-5 w-5 sm:h-4 sm:w-4' />
             <span className='sr-only sm:not-sr-only'>Início</span>
           </NavLink>
-          <NavLink to='/orders'>
+          <NavLink to='/my-pokemon'>
             <List className='h-5 w-5 sm:h-4 sm:w-4' />
             <span className='sr-only sm:not-sr-only'>Meus Pokémons</span>
           </NavLink>
@@ -26,7 +27,7 @@ export function Header () {
 
         <div className='ml-auto flex items-center gap-2'>
           <ModeToggle />
-          {/* <AccountMenu /> */}
+          <AccountMenu />
         </div>
       </div>
     </div>

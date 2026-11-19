@@ -4,6 +4,8 @@ import { Error } from './pages/error'
 import { AuthLayout } from '@/pages/_layouts/auth.tsx'
 import { SignIn } from '@/pages/auth/sign-in.tsx'
 import { SignUp } from '@/pages/auth/sign-up.tsx'
+import { AuthCallback } from '@/pages/auth/auth-callback.tsx'
+import { MyPokemon } from '@/pages/app/my-pokemon/my-pokemon.tsx'
 import { Pokedex } from '@/pages/app/pokedex/pokedex.tsx'
 import { PokemonDetails } from '@/pages/app/pokedex/pokemon-details.tsx'
 
@@ -15,7 +17,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <Pokedex /> },
       { path: '/details/:name', element: <PokemonDetails /> },
-      // { path: '/pokemons', element: <Pokemons /> }
+      { path: '/my-pokemon', element: <MyPokemon /> }
     ]
   },
   {
@@ -23,7 +25,8 @@ export const router = createBrowserRouter([
     element: <AuthLayout />,
     children: [
       { path: 'sign-in', element: <SignIn /> },
-      { path: 'sign-up', element: <SignUp /> }
+      { path: 'sign-up', element: <SignUp /> },
+      { path: 'callback', element: <AuthCallback /> }
     ]
   }
 ])

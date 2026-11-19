@@ -1,0 +1,59 @@
+import { useAuth } from 'react-oidc-context'
+import { ChevronDown, LogIn, LogOut } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { signIn } from '@/lib/auth.ts'
+
+export function AccountMenu () {
+  const auth = useAuth()
+
+  if (auth.isLoading) {
+    return null
+  }
+
+  if (!auth.isAuthenticated) {
+    return (
+      <Button variant='outline' onClick={() => signIn()}>
+        <LogIn className='h-4 w-4' />
+        <span className='sr-only sm:not-sr-only'>Entrar</span>
+      </Button>
+    )
+  }
+
+  const profile = auth.user?.profile
+  const name = profile?.given_name ?? profile?.preferred_username ?? 'Trainer'
+
+  // Leaving for Keycloak's sign-out discards the page and its cached data.
+  async function handleSignOut () {
+    await auth.signoutRedirect()
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant='outline' className='flex items-center gap-2'>
+          <span className='max-w-32 truncate'>{name}</span>
+          <ChevronDown className='h-4 w-4' />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-56'>
+        <DropdownMenuLabel className='flex flex-col'>
+          <span>{name}</span>
+          <span className='text-xs font-normal text-muted-foreground'>{profile?.email}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant='destructive' onClick={handleSignOut}>
+          <LogOut className='h-4 w-4' />
+          Sair
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

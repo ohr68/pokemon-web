@@ -1,48 +1,26 @@
-import { useForm } from 'react-hook-form'
-import { z } from 'zod'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { signIn } from '@/api/sign-in.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { Input } from '@/components/ui/input.tsx'
 import { Seo } from '@/components/seo.tsx'
-import { Label } from '@/components/ui/label'
-
-const signInForm = z.object({
-  email: z.email(),
-})
-
-type SignInForm = z.infer<typeof signInForm>
+import { signIn } from '@/lib/auth.ts'
 
 export function SignIn () {
   const [searchParams] = useSearchParams()
+  const [isRedirecting, setIsRedirecting] = useState(false)
 
-  const { register, handleSubmit, formState: { isSubmitting } } = useForm<SignInForm>({
-    resolver: zodResolver(signInForm),
-    defaultValues: {
-      email: searchParams.get('email') ?? ''
-    }
-  })
+  // Passwords are entered on PokeHub's own sign-in page (Keycloak), never in this app.
+  async function handleSignIn () {
+    setIsRedirecting(true)
 
-  const { mutateAsync: authenticate } = useMutation({
-    mutationFn: signIn
-  })
-
-  async function handleSignIn (data: SignInForm) {
     try {
-      await authenticate({ email: data.email })
-
-      toast.success(`We've sent an auth link to ${data.email}.`, {
-        action: {
-          label: 'Resend',
-          onClick: () => {
-          }
-        }
+      await signIn({
+        returnTo: searchParams.get('returnTo') ?? '/',
+        email: searchParams.get('email') ?? undefined
       })
-    } catch (error) {
-      toast.error('Invalid Credentials.')
+    } catch {
+      setIsRedirecting(false)
+      toast.error('The sign-in service is unavailable. Try again in a moment.')
     }
   }
 
@@ -67,15 +45,9 @@ export function SignIn () {
               Check on your Pokedex!
             </p>
           </div>
-          <form onSubmit={handleSubmit(handleSignIn)} className='space-y-4'>
-            <div className='space-y-2'>
-              <Label htmlFor='email'>E-mail</Label>
-              <Input type='email' id='email' {...register('email')} />
-            </div>
-            <Button type='submit' className='w-full' disabled={isSubmitting}>
-              Access Pokedex
-            </Button>
-          </form>
+          <Button className='w-full' onClick={handleSignIn} disabled={isRedirecting}>
+            Sign in with PokeHub
+          </Button>
         </div>
       </div>
     </div>

@@ -1,23 +1,27 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { Seo } from '@/components/seo.tsx'
 import { PokemonCard } from '@/components/pokemon/pokemon-card.tsx'
-import { useInfiniteQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
-import { z } from 'zod'
-import { fetchPokemonById } from '@/api/fetch-pokemon-by-id.ts'
-import { useEffect, useRef } from 'react'
 import { PageLoading } from '@/components/page-loading.tsx'
+import { fetchSpeciesPage } from '@/api/pokehub/fetch-species-page.ts'
+import { useMyProgress } from '@/hooks/use-my-progress.ts'
+import { homeSprite } from '@/lib/sprites.ts'
+import type { Species } from '@/@types/pokehub.ts'
+import type { TypeSlot } from '@/@types/type-slote.ts'
 
 const PAGE_SIZE = 100
 
+// The card still takes PokéAPI-style type slots.
+function toTypeSlots (species: Species): TypeSlot[] {
+  return [species.primaryType, species.secondaryType]
+    .filter((type): type is string => type !== null)
+    .map((name, index) => ({ slot: index + 1, type: { name, url: '' } }))
+}
+
 export function Pokedex () {
-  const [searchParams] = useSearchParams()
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
 
-  const firstId = z.coerce.number().parse(searchParams.get('firstId') ?? '1')
-  const lastId = searchParams.get('lastId')
-    ? z.coerce.number().parse(searchParams.get('lastId'))
-    : Infinity
-
+  // One PokeHub request per 100 species, instead of one PokéAPI request per Pokémon.
   const {
     data,
     fetchNextPage,
@@ -25,29 +29,16 @@ export function Pokedex () {
     isFetchingNextPage,
     isLoading
   } = useInfiniteQuery({
-    queryKey: ['pokemon', 'pokedex', firstId, lastId],
-    initialPageParam: firstId,
-    queryFn: async ({ pageParam }) => {
-      const start = pageParam
-      const end = Math.min(pageParam + PAGE_SIZE - 1, lastId)
-
-      const ids = Array.from(
-        { length: end - start + 1 },
-        (_, i) => start + i
-      )
-
-      const pokemons = await Promise.all(
-        ids.map((id) => fetchPokemonById({ id }))
-      )
-
-      return {
-        pokemons,
-        nextId: end + 1
-      }
-    },
+    queryKey: ['pokehub', 'species'],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchSpeciesPage({ page: pageParam, pageSize: PAGE_SIZE }),
     getNextPageParam: (lastPage) =>
-      lastPage.nextId <= lastId ? lastPage.nextId : undefined
+      lastPage.page * lastPage.pageSize < lastPage.totalCount ? lastPage.page + 1 : undefined
   })
+
+  const { data: progress } = useMyProgress()
+
+  const caughtSpeciesIds = useMemo(() => new Set(progress?.caughtSpeciesIds), [progress])
 
   useEffect(() => {
     if (!loadMoreRef.current || !hasNextPage) return
@@ -76,16 +67,14 @@ export function Pokedex () {
 
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
         {data?.pages.flatMap(page =>
-          page.pokemons.map(pokemon => (
+          page.items.map(species => (
             <PokemonCard
-              key={pokemon.id}
-              name={pokemon.name}
-              id={pokemon.id}
-              imageUrl={
-                                pokemon.sprites.other.home.frontDefault ??
-                                pokemon.sprites.other.officialArtwork?.frontDefault
-                            }
-              types={pokemon.types}
+              key={species.id}
+              name={species.name}
+              id={species.id}
+              imageUrl={homeSprite(species.id)}
+              types={toTypeSlots(species)}
+              caught={caughtSpeciesIds.has(species.id)}
             />
           ))
         )}
