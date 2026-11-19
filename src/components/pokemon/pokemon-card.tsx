@@ -4,8 +4,9 @@ import { PokemonTypeBadge } from '@/components/pokemon/pokemon-type-badge.tsx'
 import type { TypeSlot } from '@/@types/type-slote.ts'
 import { AnimatedBorder } from '@/components/animated-border.tsx'
 import { PokemonImage } from '@/components/pokemon/pokemon-image.tsx'
+import { PokemonArtBackdrop } from '@/components/pokemon/pokemon-art-backdrop.tsx'
 import { NavLink } from 'react-router-dom'
-import { handleBackgroundColorByType } from '@/lib/pokemon-utils.ts'
+import { getTypeStyle } from '@/lib/pokemon-types.ts'
 
 export interface PokemonCardProps {
   id: number
@@ -18,24 +19,25 @@ export function PokemonCard ({ id, name, imageUrl, types }: PokemonCardProps) {
   return (
     <AnimatedBorder>
       <NavLink to={`/details/${name}`}>
-        <Card key={id} className='border-0 rounded-lg bg-base cursor-pointer overflow-hidden'>
+        <Card key={id} className='border-0 rounded-lg bg-base cursor-pointer overflow-hidden pb-0'>
           <CardHeader className='flex flex-col justify-between space-y-0 pb-2'>
-            <div className='flex flex-row items-center justify-between w-full'>
-              <CardTitle className='text-base font-semibold'>
+            <div className='flex flex-row items-center justify-between gap-2 w-full'>
+              <CardTitle className='min-w-0 truncate text-base font-semibold'>
                 {camelCase(name)}
               </CardTitle>
-              <span className='text-base font-semibold'>{getFormattedNumber(id)}</span>
+              <span className='shrink-0 whitespace-nowrap text-base font-semibold'>{getFormattedNumber(id)}</span>
             </div>
-            <CardDescription>
+            <CardDescription className='flex flex-wrap gap-y-1'>
               {types.map((type) => (
                 <PokemonTypeBadge key={type.slot} type={type.type.name} />
               ))}
             </CardDescription>
           </CardHeader>
           <CardContent
-            className={cn('relative flex justify-center items-center bg-gradient-to-b border-0 rounded-md',
-              handleBackgroundColorByType(types[0]?.type.name ?? 'no type'))}
+            className={cn('relative isolate overflow-hidden flex justify-center items-center bg-gradient-to-b border-0 rounded-md py-3',
+              getTypeStyle(types[0]?.type.name).gradient)}
           >
+            <PokemonArtBackdrop types={types.map(({ type }) => type.name)} />
             <PokemonImage imageUrl={imageUrl} pokemonName={name} />
           </CardContent>
         </Card>

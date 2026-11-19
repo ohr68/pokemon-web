@@ -1,11 +1,18 @@
 import { Seo } from '@/components/seo.tsx'
 import { NavLink, useParams } from 'react-router-dom'
-import { camelCase, cn } from '@/lib/utils.ts'
+import { camelCase, cn, getFormattedNumber } from '@/lib/utils.ts'
 import { ArrowLeftIcon } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchPokemonByName } from '@/api/fetch-pokemon-by-name.ts'
+import { fetchPokemonSpecies } from '@/api/fetch-pokemon-species.ts'
 import { PageLoading } from '@/components/page-loading.tsx'
-import { handleBackgroundColorByType } from '@/lib/pokemon-utils.ts'
+import { getTypeStyle } from '@/lib/pokemon-types.ts'
+import { PokemonArtBackdrop } from '@/components/pokemon/pokemon-art-backdrop.tsx'
+import { PokedexFrame } from '@/components/pokemon/pokedex-frame.tsx'
+import { PokemonTypeBadge } from '@/components/pokemon/pokemon-type-badge.tsx'
+import { PokemonAbout } from '@/components/pokemon/pokemon-about.tsx'
+import { PokemonStats } from '@/components/pokemon/pokemon-stats.tsx'
+import { PokemonEvolutionChain } from '@/components/pokemon/pokemon-evolution-chain.tsx'
 import { Separator } from '@/components/ui/separator.tsx'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 
@@ -17,6 +24,16 @@ export function PokemonDetails () {
     queryFn: () => fetchPokemonByName({ name: name! }),
     enabled: !!name
   })
+
+  // Forms like "deoxys-normal" share one species, so fetch it by the species name.
+  const speciesName = pokemon?.species.name
+  const { data: species } = useQuery({
+    queryKey: ['pokemon-species', speciesName],
+    queryFn: () => fetchPokemonSpecies({ name: speciesName! }),
+    enabled: !!speciesName
+  })
+
+  const types = pokemon?.types.map(({ type }) => type.name) ?? []
 
   return (
     <>
@@ -31,76 +48,63 @@ export function PokemonDetails () {
           <NavLink to='/'>
             <ArrowLeftIcon />
           </NavLink>
-          <div className='flex w-full justify-center'>
-            <span className='font-semibold text-2xl'>{camelCase(pokemon?.name ?? 'Pokemon name')}</span>
+          <div className='flex w-full flex-col items-center gap-2'>
+            <div className='flex items-baseline gap-3'>
+              <span className='font-semibold text-2xl'>{camelCase(pokemon?.name ?? 'Pokemon name')}</span>
+              <span className='text-muted-foreground font-semibold'>{getFormattedNumber(pokemon?.id ?? null)}</span>
+            </div>
+            <div className='flex'>
+              {types.map((type) => (
+                <PokemonTypeBadge key={type} type={type} />
+              ))}
+            </div>
           </div>
         </div>
         <div className='flex w-full p-4'>
-          <div
-            className={cn('flex w-full max-h-[40rem] justify-center items-center bg-gradient-to-b border-0 rounded-md',
-              handleBackgroundColorByType(pokemon?.types[0]?.type.name ?? 'no type'))}
-          >
-            <img
-              src={pokemon?.sprites.other.home.frontDefault ?? pokemon?.sprites.other.officialArtwork?.frontDefault}
-              className='h-3/4 w-5/6 object-contain drop-shadow-lg'
-              alt={pokemon?.name}
-            />
-          </div>
+          <PokedexFrame>
+            <div
+              className={cn('relative isolate overflow-hidden flex w-full aspect-4/3 max-h-[36rem] justify-center items-center bg-gradient-to-b border-0 rounded-md',
+                getTypeStyle(types[0]).gradient)}
+            >
+              <PokemonArtBackdrop types={types} size='details' />
+              <img
+                src={pokemon?.sprites.other.home.frontDefault ?? pokemon?.sprites.other.officialArtwork?.frontDefault}
+                className='h-4/5 w-4/5 object-contain drop-shadow-lg'
+                alt={pokemon?.name}
+              />
+            </div>
+          </PokedexFrame>
         </div>
 
         <Separator className='my-4' />
-        <div className='flex w-full'>
-          <Accordion
-            type='single'
-            collapsible
-            className='w-full'
-            defaultValue='item-1'
-          >
-            <AccordionItem value='item-1'>
-              <AccordionTrigger>Product Information</AccordionTrigger>
-              <AccordionContent className='flex flex-col gap-4 text-balance'>
-                <p>
-                  Our flagship product combines cutting-edge technology with sleek
-                  design. Built with premium materials, it offers unparalleled
-                  performance and reliability.
-                </p>
-                <p>
-                  Key features include advanced processing capabilities, and an
-                  intuitive user interface designed for both beginners and experts.
-                </p>
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value='item-2'>
-              <AccordionTrigger>Shipping Details</AccordionTrigger>
-              <AccordionContent className='flex flex-col gap-4 text-balance'>
-                <p>
-                  We offer worldwide shipping through trusted courier partners.
-                  Standard delivery takes 3-5 business days, while express shipping
-                  ensures delivery within 1-2 business days.
-                </p>
-                <p>
-                  All orders are carefully packaged and fully insured. Track your
-                  shipment in real-time through our dedicated tracking portal.
-                </p>
-              </AccordionContent>
-            </AccordionItem>
-            <AccordionItem value='item-3'>
-              <AccordionTrigger>Return Policy</AccordionTrigger>
-              <AccordionContent className='flex flex-col gap-4 text-balance'>
-                <p>
-                  We stand behind our products with a comprehensive 30-day return
-                  policy. If you&apos;re not completely satisfied, simply return the
-                  item in its original condition.
-                </p>
-                <p>
-                  Our hassle-free return process includes free return shipping and
-                  full refunds processed within 48 hours of receiving the returned
-                  item.
-                </p>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        </div>
+        {pokemon && (
+          <div className='flex w-full'>
+            <Accordion
+              type='multiple'
+              className='w-full'
+              defaultValue={['about', 'stats', 'evolution']}
+            >
+              <AccordionItem value='about'>
+                <AccordionTrigger>About</AccordionTrigger>
+                <AccordionContent>
+                  <PokemonAbout pokemon={pokemon} species={species} />
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value='stats'>
+                <AccordionTrigger>Base stats</AccordionTrigger>
+                <AccordionContent>
+                  <PokemonStats stats={pokemon.stats} type={types[0]} />
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value='evolution'>
+                <AccordionTrigger>Evolution</AccordionTrigger>
+                <AccordionContent>
+                  <PokemonEvolutionChain url={species?.evolutionChain.url} currentName={species?.name} />
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </div>
+        )}
       </div>
       {(isLoading) && (
         <PageLoading />

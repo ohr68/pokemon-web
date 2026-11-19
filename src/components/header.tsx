@@ -7,19 +7,20 @@ import HeaderIcon from '@/assets/header-icon.svg'
 export function Header () {
   return (
     <div className='border-b'>
-      <div className='flex h-16 items-center gap-6 px-6'>
+      <div className='flex h-16 items-center gap-4 px-4 sm:gap-6 sm:px-6'>
         <img src={HeaderIcon} alt='header logo' className='h-10 w-10' />
 
         <Separator orientation='vertical' className='h-6' />
 
+        {/* on phones only the icons show; the labels stay for screen readers */}
         <nav className='flex items-center space-x-4 lg:space-x-6'>
           <NavLink to='/'>
-            <Home className='h-4 w-4' />
-            Início
+            <Home className='h-5 w-5 sm:h-4 sm:w-4' />
+            <span className='sr-only sm:not-sr-only'>Início</span>
           </NavLink>
           <NavLink to='/orders'>
-            <List className='h-4 w-4' />
-            Meus Pokémons
+            <List className='h-5 w-5 sm:h-4 sm:w-4' />
+            <span className='sr-only sm:not-sr-only'>Meus Pokémons</span>
           </NavLink>
         </nav>
 
