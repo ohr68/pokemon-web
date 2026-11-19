@@ -6,6 +6,7 @@ import { SignIn } from '@/pages/auth/sign-in.tsx'
 import { SignUp } from '@/pages/auth/sign-up.tsx'
 import { AuthCallback } from '@/pages/auth/auth-callback.tsx'
 import { MyPokemon } from '@/pages/app/my-pokemon/my-pokemon.tsx'
+import { Trades } from '@/pages/app/trades/trades.tsx'
 import { Pokedex } from '@/pages/app/pokedex/pokedex.tsx'
 import { PokemonDetails } from '@/pages/app/pokedex/pokemon-details.tsx'
 
@@ -17,7 +18,8 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <Pokedex /> },
       { path: '/details/:name', element: <PokemonDetails /> },
-      { path: '/my-pokemon', element: <MyPokemon /> }
+      { path: '/my-pokemon', element: <MyPokemon /> },
+      { path: '/trades', element: <Trades /> }
     ]
   },
   {

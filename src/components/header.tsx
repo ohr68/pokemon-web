@@ -1,5 +1,5 @@
 import { Separator } from '@radix-ui/react-separator'
-import { Home, List } from 'lucide-react'
+import { ArrowLeftRight, Home, List } from 'lucide-react'
 import { ModeToggle } from './theme/theme-toggle'
 import { NavLink } from './nav-link'
 import { AccountMenu } from './account-menu'
@@ -22,6 +22,10 @@ export function Header () {
           <NavLink to='/my-pokemon'>
             <List className='h-5 w-5 sm:h-4 sm:w-4' />
             <span className='sr-only sm:not-sr-only'>Meus Pokémons</span>
+          </NavLink>
+          <NavLink to='/trades'>
+            <ArrowLeftRight className='h-5 w-5 sm:h-4 sm:w-4' />
+            <span className='sr-only sm:not-sr-only'>Trocas</span>
           </NavLink>
         </nav>
 

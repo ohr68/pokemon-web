@@ -117,7 +117,8 @@ export function OwnedPokemonCard ({ pokemon }: OwnedPokemonCardProps) {
 
         <div className='flex items-center justify-between text-sm text-muted-foreground'>
           <span>Lv. <span className='font-semibold text-foreground'>{pokemon.level}</span></span>
-          <span>{pokemon.origin}</span>
+          {/* The origin belongs to the original trainer; a received Pokémon reads as traded. */}
+          <span>{pokemon.isOriginalTrainer ? pokemon.origin : 'Traded'}</span>
         </div>
 
         {confirmRelease

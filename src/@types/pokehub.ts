@@ -18,7 +18,16 @@ export interface SpeciesPage {
 export interface Trainer {
   id: string
   name: string
+  // Public code other trainers use to find this one: ABCD-EFGH
+  code: string
   starterSpeciesId: number | null
+}
+
+export interface TrainerShowcase {
+  id: string
+  name: string
+  code: string
+  pokemon: OwnedPokemon[]
 }
 
 export interface OwnedPokemon {
@@ -39,4 +48,31 @@ export interface PokedexProgress {
   caught: number
   total: number
   caughtSpeciesIds: number[]
+}
+
+export type TradeStatus = 'Pending' | 'Completed' | 'Rejected' | 'Cancelled' | 'Expired' | 'Failed'
+
+export interface TradedPokemon {
+  pokemonId: string
+  speciesId: number
+  speciesName: string
+  nickname: string | null
+  level: number
+  isShiny: boolean
+}
+
+export interface Trade {
+  id: string
+  // Outgoing: I proposed it. Incoming: I received it.
+  direction: 'Outgoing' | 'Incoming'
+  status: TradeStatus
+  otherTrainerId: string
+  otherTrainerName: string
+  // Offered is always the proposer's Pokémon, requested the recipient's.
+  offered: TradedPokemon
+  requested: TradedPokemon
+  createdOnUtc: string
+  expiresOnUtc: string
+  resolvedOnUtc: string | null
+  failureReason: string | null
 }

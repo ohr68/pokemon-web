@@ -11,6 +11,7 @@ import { signIn } from '@/lib/auth.ts'
 import { OwnedPokemonCard } from './owned-pokemon-card.tsx'
 import { PokedexProgress } from './pokedex-progress.tsx'
 import { StarterPicker } from './starter-picker.tsx'
+import { TrainerCode } from './trainer-code.tsx'
 
 export function MyPokemon () {
   const auth = useAuth()
@@ -64,6 +65,7 @@ export function MyPokemon () {
           <h1 className='text-2xl font-semibold'>
             {trainer.data ? `${trainer.data.name}'s Pokémon` : 'Meus Pokémons'}
           </h1>
+          {trainer.data && <TrainerCode code={trainer.data.code} />}
         </div>
 
         {isPreparing && (
