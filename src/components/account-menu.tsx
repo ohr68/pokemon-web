@@ -10,9 +10,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { signIn } from '@/lib/auth.ts'
+import { useTrainerLevel } from '@/hooks/use-trainer-level.ts'
 
 export function AccountMenu () {
   const auth = useAuth()
+  const level = useTrainerLevel()
 
   if (auth.isLoading) {
     return null
@@ -40,6 +42,11 @@ export function AccountMenu () {
       <DropdownMenuTrigger asChild>
         <Button variant='outline' className='flex items-center gap-2'>
           <span className='max-w-32 truncate'>{name}</span>
+          {level.data && (
+            <span className='rounded-full bg-primary px-1.5 py-0.5 text-[0.65rem] font-bold leading-none text-primary-foreground'>
+              Nv. {level.data.level}
+            </span>
+          )}
           <ChevronDown className='h-4 w-4' />
         </Button>
       </DropdownMenuTrigger>
