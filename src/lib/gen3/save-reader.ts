@@ -6,38 +6,44 @@
 // alternately, so the copy with the higher save index is the latest. Each copy is 14
 // sections of 4 KB that the game stores in a rotating order, identified by a footer.
 
-const SECTION_SIZE = 0x1000
-const SECTION_DATA_SIZE = 0xF80
+import { decodeText } from './text.ts'
+
+export const SECTION_SIZE = 0x1000
+export const SECTION_DATA_SIZE = 0xF80
 const SECTIONS_PER_SLOT = 14
 const SLOT_B_OFFSET = 0xE000
 const SECTION_SIGNATURE = 0x08012025
 
 // Footer fields at the end of every section.
 const FOOTER_ID = 0xFF4
+export const FOOTER_CHECKSUM = 0xFF6
 const FOOTER_SIGNATURE = 0xFF8
 const FOOTER_SAVE_INDEX = 0xFFC
 
 // Section 0: trainer info. Section 1 (FireRed/LeafGreen): party. Sections 5–13: PC boxes.
 const TRAINER_SECTION = 0
 const TEAM_SECTION = 1
-const FIRST_PC_SECTION = 5
-const LAST_PC_SECTION = 13
-const LAST_PC_SECTION_DATA_SIZE = 2000
+export const FIRST_PC_SECTION = 5
+export const LAST_PC_SECTION = 13
+export const LAST_PC_SECTION_DATA_SIZE = 2000
 
+const PLAYER_NAME_OFFSET = 0x00
+const PLAYER_NAME_SIZE = 8
+const PLAYER_GENDER_OFFSET = 0x08
 const TRAINER_ID_OFFSET = 0x0A
 const TEAM_SIZE_OFFSET = 0x34
 const TEAM_OFFSET = 0x38
 const PARTY_POKEMON_SIZE = 100
-const BOX_POKEMON_SIZE = 80
-const PC_POKEMON_OFFSET = 4
-const PC_CAPACITY = 14 * 30
+export const BOX_POKEMON_SIZE = 80
+export const PC_POKEMON_OFFSET = 4
+export const PC_CAPACITY = 14 * 30
 
 // Inside a Pokémon: the 48 encrypted bytes hold four 12-byte blocks whose order depends on
 // the personality value: Growth, Attacks, EVs/condition, Misc.
-const DATA_OFFSET = 0x20
-const DATA_SIZE = 48
-const BLOCK_SIZE = 12
-const BLOCK_ORDERS = [
+export const DATA_OFFSET = 0x20
+export const DATA_SIZE = 48
+export const BLOCK_SIZE = 12
+export const BLOCK_ORDERS = [
   'GAEM', 'GAME', 'GEAM', 'GEMA', 'GMAE', 'GMEA',
   'AGEM', 'AGME', 'AEGM', 'AEMG', 'AMGE', 'AMEG',
   'EGAM', 'EGMA', 'EAGM', 'EAMG', 'EMGA', 'EMAG',
@@ -57,10 +63,18 @@ export interface Gen3Pokemon {
   nickname: string
   isShiny: boolean
   location: 'party' | 'box'
+  // Where it sits in the PC (0 is box 1, slot 1), for box Pokémon.
+  boxSlot: number | null
+  // Its 80 bytes as the game stores them in a box (encrypted); a party Pokémon's first 80.
+  raw: Uint8Array
 }
 
 export interface Gen3Save {
+  // Trainer id (low 16 bits) and secret id (high 16 bits), as the game stores them.
   trainerId: number
+  // The player's name as the game stores it (8 bytes, ended with 0xFF), and gender.
+  playerName: Uint8Array
+  playerIsFemale: boolean
   pokemon: Gen3Pokemon[]
   // Entries that were eggs or failed their checksum, skipped.
   skipped: number
@@ -70,11 +84,7 @@ export class Gen3SaveError extends Error {}
 
 export function readGen3Save (file: ArrayBuffer): Gen3Save {
   const view = new DataView(file)
-
-  const slot = [0, SLOT_B_OFFSET]
-    .map((offset) => readSlot(view, offset))
-    .filter((s): s is Slot => s !== null)
-    .sort((a, b) => b.saveIndex - a.saveIndex)[0]
+  const slot = findLatestSlot(file)
 
   if (!slot) {
     throw new Gen3SaveError('No valid save found. Save the game in FireRed first, then sync.')
@@ -82,12 +92,14 @@ export function readGen3Save (file: ArrayBuffer): Gen3Save {
 
   const trainer = slot.sections.get(TRAINER_SECTION)!
   const trainerId = view.getUint32(trainer + TRAINER_ID_OFFSET, true)
+  const playerName = new Uint8Array(file.slice(trainer + PLAYER_NAME_OFFSET, trainer + PLAYER_NAME_OFFSET + PLAYER_NAME_SIZE))
+  const playerIsFemale = view.getUint8(trainer + PLAYER_GENDER_OFFSET) === 1
 
   const pokemon: Gen3Pokemon[] = []
   let skipped = 0
 
-  const collect = (bytes: Uint8Array, location: 'party' | 'box') => {
-    const decoded = readPokemon(bytes, location)
+  const collect = (bytes: Uint8Array, location: 'party' | 'box', boxSlot: number | null = null) => {
+    const decoded = readPokemon(bytes, location, boxSlot)
     if (decoded === 'empty') return
     if (decoded === 'skip') {
       skipped++
@@ -106,16 +118,28 @@ export function readGen3Save (file: ArrayBuffer): Gen3Save {
   const pc = readPcBuffer(file, slot)
   for (let i = 0; i < PC_CAPACITY; i++) {
     const start = PC_POKEMON_OFFSET + i * BOX_POKEMON_SIZE
-    collect(pc.subarray(start, start + BOX_POKEMON_SIZE), 'box')
+    collect(pc.subarray(start, start + BOX_POKEMON_SIZE), 'box', i)
   }
 
-  return { trainerId, pokemon, skipped }
+  return { trainerId, playerName, playerIsFemale, pokemon, skipped }
 }
 
-interface Slot {
+export interface Slot {
   saveIndex: number
   // Section id → byte offset of that section in the file.
   sections: Map<number, number>
+}
+
+/**
+ * The latest of the save's two copies, or null when neither is valid.
+ */
+export function findLatestSlot (file: ArrayBuffer): Slot | null {
+  const view = new DataView(file)
+
+  return [0, SLOT_B_OFFSET]
+    .map((offset) => readSlot(view, offset))
+    .filter((s): s is Slot => s !== null)
+    .sort((a, b) => b.saveIndex - a.saveIndex)[0] ?? null
 }
 
 function readSlot (view: DataView, base: number): Slot | null {
@@ -137,7 +161,7 @@ function readSlot (view: DataView, base: number): Slot | null {
 }
 
 // The PC data is split across sections 5–13; stitched together it reads as one buffer.
-function readPcBuffer (file: ArrayBuffer, slot: Slot): Uint8Array {
+export function readPcBuffer (file: ArrayBuffer, slot: Slot): Uint8Array {
   const parts: Uint8Array[] = []
 
   for (let id = FIRST_PC_SECTION; id <= LAST_PC_SECTION; id++) {
@@ -155,12 +179,18 @@ function readPcBuffer (file: ArrayBuffer, slot: Slot): Uint8Array {
   return pc
 }
 
-function readPokemon (bytes: Uint8Array, location: 'party' | 'box'): Gen3Pokemon | 'empty' | 'skip' {
+export function isEmptySlot (bytes: Uint8Array): boolean {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+
+  return view.getUint32(0, true) === 0 && view.getUint32(4, true) === 0
+}
+
+function readPokemon (bytes: Uint8Array, location: 'party' | 'box', boxSlot: number | null): Gen3Pokemon | 'empty' | 'skip' {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const personality = view.getUint32(0, true)
   const originalTrainerId = view.getUint32(4, true)
 
-  if (personality === 0 && originalTrainerId === 0) return 'empty'
+  if (isEmptySlot(bytes)) return 'empty'
 
   // Decrypt the 48 data bytes: each 32-bit word XOR (personality XOR trainer id).
   const key = (personality ^ originalTrainerId) >>> 0
@@ -195,44 +225,8 @@ function readPokemon (bytes: Uint8Array, location: 'party' | 'box'): Gen3Pokemon
     level: location === 'party' ? view.getUint8(PARTY_LEVEL_OFFSET) : null,
     nickname: decodeText(bytes.subarray(0x08, 0x12)),
     isShiny: shinyValue < 8,
-    location
+    location,
+    boxSlot,
+    raw: bytes.slice(0, BOX_POKEMON_SIZE)
   }
-}
-
-// The Gen 3 character set (English games): letters, digits and common punctuation.
-// Anything else becomes "?".
-function decodeText (bytes: Uint8Array): string {
-  let text = ''
-
-  for (const byte of bytes) {
-    if (byte === 0xFF) break
-    text += decodeChar(byte)
-  }
-
-  return text.trim()
-}
-
-function decodeChar (byte: number): string {
-  if (byte >= 0xBB && byte <= 0xD4) return String.fromCharCode(65 + byte - 0xBB) // A–Z
-  if (byte >= 0xD5 && byte <= 0xEE) return String.fromCharCode(97 + byte - 0xD5) // a–z
-  if (byte >= 0xA1 && byte <= 0xAA) return String.fromCharCode(48 + byte - 0xA1) // 0–9
-
-  const punctuation: Record<number, string> = {
-    0x00: ' ',
-    0xAB: '!',
-    0xAC: '?',
-    0xAD: '.',
-    0xAE: '-',
-    0xB0: '…',
-    0xB1: '“',
-    0xB2: '”',
-    0xB3: '‘',
-    0xB4: '’',
-    0xB5: '♂',
-    0xB6: '♀',
-    0xB8: ',',
-    0xBA: '/'
-  }
-
-  return punctuation[byte] ?? '?'
 }

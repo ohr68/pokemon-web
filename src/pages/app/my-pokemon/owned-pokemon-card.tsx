@@ -90,6 +90,7 @@ export function OwnedPokemonCard ({ pokemon, saves }: OwnedPokemonCardProps) {
         <span className='absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-xs font-semibold text-white'>
           {isInHub ? <House className='size-3' /> : <Gamepad2 className='size-3' />}
           {isInHub ? 'Hub' : pokemon.gameName}
+          {pokemon.isAwaitingDelivery && ' · waiting'}
         </span>
         {pokemon.isShiny && (
           <span className='absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-xs font-semibold text-yellow-300'>
@@ -147,7 +148,7 @@ export function OwnedPokemonCard ({ pokemon, saves }: OwnedPokemonCardProps) {
         </div>
 
         {/* Moves go hub to game or game to hub; between games, through the hub. */}
-        {(!isInHub || saves.length > 0) && (
+        {((!isInHub && !pokemon.isInsideGame) || (isInHub && saves.length > 0)) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant='outline' disabled={move.isPending}>
@@ -173,7 +174,9 @@ export function OwnedPokemonCard ({ pokemon, saves }: OwnedPokemonCardProps) {
 
         {!isInHub && (
           <p className='text-xs text-muted-foreground'>
-            In {pokemon.gameName}: release it there, or move it to the hub to trade it.
+            {pokemon.isAwaitingDelivery
+              ? `Waiting to go into ${pokemon.gameName}: open the game to receive it, or move it back to the hub.`
+              : `In ${pokemon.gameName}: release it there, or send it to the hub from inside the game to trade it.`}
           </p>
         )}
 

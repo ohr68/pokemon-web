@@ -2,9 +2,19 @@ import { fireRedApi } from '@/lib/firered-auth.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
 import { readGen3Save, type Gen3Pokemon } from './save-reader.ts'
 
-interface Gen3Data {
-  species: Array<{ gen3Index: number, speciesId: number, name: string, growthRate: string | null }>
+export interface Gen3Species {
+  gen3Index: number
+  speciesId: number
+  name: string
+  growthRate: string | null
+  // In the order the species learns them in FireRed/LeafGreen.
+  levelUpMoves: Array<{ level: number, moveId: number }>
+}
+
+export interface Gen3Data {
+  species: Gen3Species[]
   growthRates: Record<string, number[]>
+  moves: Array<{ id: number, name: string, pp: number }>
 }
 
 interface PlayerSave {
@@ -87,7 +97,7 @@ export async function syncFireRedSave (
       speciesId: species.speciesId,
       level: pokemon.level ?? levelFromExperience(pokemon.experience, gen3.growthRates[species.growthRate ?? '']),
       isShiny: pokemon.isShiny,
-      catchKey: `gen3-${hex(pokemon.personality)}-${hex(pokemon.originalTrainerId)}`,
+      catchKey: catchKeyFor(pokemon),
       nickname: nicknameFor(pokemon, species.name)
     }]
   })
@@ -173,8 +183,13 @@ export async function removeLeftGame (presentCatchKeys: string[]): Promise<numbe
   return data.length
 }
 
+/** How PokeHub knows a Gen 3 Pokémon: its personality value and original trainer id. */
+export function catchKeyFor (pokemon: { personality: number, originalTrainerId: number }): string {
+  return `gen3-${hex(pokemon.personality)}-${hex(pokemon.originalTrainerId)}`
+}
+
 // Box Pokémon only store experience: the level is the highest one whose threshold it reached.
-function levelFromExperience (experience: number, table: number[] | undefined): number {
+export function levelFromExperience (experience: number, table: number[] | undefined): number {
   if (!table) return 1
 
   let level = 1
@@ -187,7 +202,7 @@ function levelFromExperience (experience: number, table: number[] | undefined): 
 
 // A Pokémon without a nickname carries its species name in capitals (BULBASAUR); only real
 // nicknames are kept. Compared on letters alone, so NIDORAN♀ matches nidoran-f.
-function nicknameFor (pokemon: Gen3Pokemon, speciesName: string): string | null {
+export function nicknameFor (pokemon: Gen3Pokemon, speciesName: string): string | null {
   const letters = (text: string) => text.toUpperCase().replace(/[^A-Z]/g, '')
   const nickname = letters(pokemon.nickname)
 

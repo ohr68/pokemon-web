@@ -12,6 +12,7 @@ import { Gen3SaveError } from '@/lib/gen3/save-reader.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { SaveBackups, saveBackupsQueryKey } from './save-backups.tsx'
+import { FireRedTransfer } from './firered-transfer.tsx'
 
 export interface FireRedSyncProps {
   emulator: RefObject<GbaEmulatorHandle | null>
@@ -121,6 +122,8 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
           </div>
         </div>
       )}
+
+      {user && <FireRedTransfer emulator={emulator} />}
 
       {user && <SaveBackups emulator={emulator} />}
     </section>

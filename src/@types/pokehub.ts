@@ -45,6 +45,10 @@ export interface OwnedPokemon {
   // Where it is: a game save, or the PokeHub hub when empty.
   saveId: string | null
   gameName: string | null
+  // Moved into a game's save on PokeHub, not yet written into the game itself.
+  isAwaitingDelivery: boolean
+  // In the game's own save: only the game can send it back to the hub.
+  isInsideGame: boolean
 }
 
 export interface Save {

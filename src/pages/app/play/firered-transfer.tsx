@@ -1,0 +1,208 @@
+import { useState, type RefObject } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowDownToLine, ArrowUpFromLine } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button.tsx'
+import { PokemonMini } from '@/components/pokemon/pokemon-mini.tsx'
+import { backUpSave, catchKeyFor, levelFromExperience, nicknameFor } from '@/lib/gen3/firered-sync.ts'
+import {
+  boxPokemon,
+  deliverToFireRed,
+  getAwaitingDelivery,
+  getGen3Data,
+  withdrawFromFireRed,
+  type DeliveryResult
+} from '@/lib/gen3/firered-transfer.ts'
+import { readGen3Save } from '@/lib/gen3/save-reader.ts'
+import { boxPosition } from '@/lib/gen3/save-writer.ts'
+import { getProblem } from '@/lib/pokehub-api.ts'
+import { cn } from '@/lib/utils.ts'
+import type { GbaEmulatorHandle } from './gba-emulator.tsx'
+import { saveBackupsQueryKey } from './save-backups.tsx'
+
+const deliveriesQueryKey = ['firered', 'deliveries']
+
+interface BoxPokemonChoice {
+  catchKey: string
+  speciesId: number
+  speciesName: string
+  nickname: string | null
+  level: number
+  isShiny: boolean
+  box: number
+  slot: number
+}
+
+export interface FireRedTransferProps {
+  emulator: RefObject<GbaEmulatorHandle | null>
+}
+
+// Moves Pokémon between the hub and the FireRed save, like Pokémon HOME. Both directions
+// change the game's save, so each one backs the save up on PokeHub first and then restarts
+// the game from the changed save.
+export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
+  const queryClient = useQueryClient()
+  const deliveries = useQuery({ queryKey: deliveriesQueryKey, queryFn: getAwaitingDelivery })
+  const [isWorking, setIsWorking] = useState(false)
+  const [lastDelivery, setLastDelivery] = useState<DeliveryResult | null>(null)
+  const [boxes, setBoxes] = useState<BoxPokemonChoice[] | null>(null)
+  const [chosen, setChosen] = useState<Set<string>>(new Set())
+
+  // Reads the game's last in-game save and backs it up before anything changes it.
+  async function readAndBackUp (): Promise<ArrayBuffer> {
+    const save = await emulator.current!.getSave()
+    readGen3Save(save)
+    await backUpSave(save)
+    return save
+  }
+
+  async function refresh () {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: deliveriesQueryKey }),
+      queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey }),
+      queryClient.invalidateQueries({ queryKey: ['pokehub'] })
+    ])
+  }
+
+  async function run (action: () => Promise<void>) {
+    if (!emulator.current) return
+
+    setIsWorking(true)
+    try {
+      await action()
+    } catch (error) {
+      toast.error(getProblem(error)?.detail ?? (error instanceof Error ? error.message : 'Something went wrong.'))
+    } finally {
+      setIsWorking(false)
+      await refresh()
+    }
+  }
+
+  const handleDeliver = () => run(async () => {
+    const result = await deliverToFireRed(await readAndBackUp())
+
+    if (result.delivered.length > 0) {
+      await emulator.current!.restoreSave(result.save)
+      toast.success(`${result.delivered.length} Pokémon are in your PC boxes now. The game restarted.`)
+    }
+
+    setLastDelivery(result)
+  })
+
+  const handleReadBoxes = () => run(async () => {
+    const save = readGen3Save(await emulator.current!.getSave())
+    const gen3 = await getGen3Data()
+    const speciesByIndex = new Map(gen3.species.map((s) => [s.gen3Index, s]))
+
+    setChosen(new Set())
+    setBoxes(boxPokemon(save).flatMap((pokemon) => {
+      const species = speciesByIndex.get(pokemon.gen3Species)
+      if (!species) return []
+
+      return [{
+        catchKey: catchKeyFor(pokemon),
+        speciesId: species.speciesId,
+        speciesName: species.name,
+        nickname: nicknameFor(pokemon, species.name),
+        level: levelFromExperience(pokemon.experience, gen3.growthRates[species.growthRate ?? '']),
+        isShiny: pokemon.isShiny,
+        ...boxPosition(pokemon.boxSlot!)
+      }]
+    }))
+  })
+
+  const handleWithdraw = () => run(async () => {
+    const changed = await withdrawFromFireRed(await readAndBackUp(), [...chosen])
+    await emulator.current!.restoreSave(changed)
+
+    toast.success(`${chosen.size} Pokémon moved to the PokeHub hub. The game restarted.`)
+    setBoxes(null)
+    setChosen(new Set())
+  })
+
+  function toggle (catchKey: string) {
+    const next = new Set(chosen)
+    if (next.has(catchKey)) next.delete(catchKey)
+    else next.add(catchKey)
+    setChosen(next)
+  }
+
+  const waiting = deliveries.data ?? []
+
+  return (
+    <div className='flex flex-col gap-4 rounded-lg border p-3'>
+      <div className='flex flex-col gap-1'>
+        <h3 className='text-sm font-medium'>Move Pokémon between PokeHub and FireRed</h3>
+        <p className='text-xs text-muted-foreground'>
+          Save in the game first: the game restarts from your last in-game save, which is backed up on PokeHub
+          before it changes. Only PC box Pokémon can leave the game.
+        </p>
+      </div>
+
+      <div className='flex flex-col gap-2'>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <span className='text-sm'>
+            <strong>{waiting.length}</strong> Pokémon waiting to go into FireRed
+          </span>
+          <Button size='sm' disabled={isWorking || waiting.length === 0} onClick={handleDeliver}>
+            <ArrowDownToLine className='size-4' /> Put them in my PC
+          </Button>
+        </div>
+
+        {waiting.length > 0 && (
+          <div className='grid grid-cols-3 gap-2 sm:grid-cols-6'>
+            {waiting.map((p) => <PokemonMini key={p.id} {...p} />)}
+          </div>
+        )}
+
+        {lastDelivery && lastDelivery.notDelivered.length > 0 && (
+          <ul className='text-xs text-amber-600 dark:text-amber-400'>
+            {lastDelivery.notDelivered.map(({ pokemon, reason }) => (
+              <li key={pokemon.id}>
+                {pokemon.nickname ?? pokemon.speciesName}: {reason}. Move it back to the hub in Meus Pokémons.
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className='flex flex-col gap-2 border-t pt-3'>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <span className='text-sm'>Send Pokémon from your PC boxes to the hub</span>
+          <div className='flex gap-2'>
+            <Button size='sm' variant='outline' disabled={isWorking} onClick={handleReadBoxes}>
+              <ArrowUpFromLine className='size-4' /> {boxes ? 'Read the boxes again' : 'Choose from my PC'}
+            </Button>
+            {boxes && (
+              <Button size='sm' disabled={isWorking || chosen.size === 0} onClick={handleWithdraw}>
+                Send {chosen.size} to PokeHub
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {boxes?.length === 0 && <p className='text-sm text-muted-foreground'>Your PC boxes are empty.</p>}
+
+        {boxes && boxes.length > 0 && (
+          <div className='grid max-h-96 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-6'>
+            {boxes.map((p) => (
+              <button
+                key={p.catchKey}
+                type='button'
+                aria-pressed={chosen.has(p.catchKey)}
+                onClick={() => toggle(p.catchKey)}
+                className={cn(
+                  'flex flex-col items-center rounded-lg border p-1 transition-colors',
+                  chosen.has(p.catchKey) ? 'border-primary bg-primary/10' : 'border-transparent hover:bg-muted'
+                )}
+              >
+                <PokemonMini {...p} />
+                <span className='text-[10px] text-muted-foreground'>Box {p.box} · {p.slot}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
