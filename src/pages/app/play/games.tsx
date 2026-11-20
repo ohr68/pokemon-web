@@ -6,7 +6,9 @@ import { toast } from 'sonner'
 import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { apiUrl, fetchGames, type Game } from '@/api/pokehub/games.ts'
-import { fireRedUserManager, isFireRedCallback } from '@/lib/firered-auth.ts'
+import { CartridgeIcon } from '@/components/icons/cartridge-icon.tsx'
+import { GameIcon } from '@/components/icons/game-icon.tsx'
+import { completeFireRedSignIn, isFireRedCallback } from '@/lib/firered-auth.ts'
 
 // The games trainers can play, as the admin set them up.
 export function Games () {
@@ -17,7 +19,7 @@ export function Games () {
   useEffect(() => {
     if (!isFireRedCallback()) return
 
-    fireRedUserManager.signinRedirectCallback()
+    completeFireRedSignIn()
       .then(() => toast.success('FireRed conectado ao PokeHub.'))
       .catch(() => toast.error('Não foi possível conectar o FireRed ao PokeHub.'))
       .finally(() => navigate('/play/firered', { replace: true }))
@@ -58,12 +60,12 @@ function GameCard ({ game }: { game: Game }) {
       <div className='relative aspect-video overflow-hidden bg-[radial-gradient(ellipse_at_center,rgba(239,68,68,0.35),transparent_65%)] bg-black'>
         {game.coverUrl
           ? <img src={apiUrl(game.coverUrl)} alt='' className='size-full object-cover transition-transform duration-300 group-hover:scale-105' />
-          : <Gamepad2 className='absolute inset-0 m-auto size-12 text-primary/70' />}
+          : <CartridgeIcon className='absolute inset-0 m-auto h-auto w-24 text-red-500/80 drop-shadow-[0_0_10px_rgba(239,68,68,0.5)]' />}
       </div>
       <div className='flex items-start gap-3 p-4'>
         {game.iconUrl
-          ? <img src={apiUrl(game.iconUrl)} alt='' className='size-10 shrink-0 rounded-lg object-cover ring-1 ring-border' />
-          : <span className='flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted'><Gamepad2 className='size-5' /></span>}
+          ? <GameIcon iconUrl={game.iconUrl} className='size-10 shrink-0 rounded-lg ring-1 ring-border' />
+          : <span className='flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted'><CartridgeIcon className='w-7 text-muted-foreground' /></span>}
         <div className='flex min-w-0 flex-col gap-0.5'>
           <span className='truncate font-semibold'>{game.name}</span>
           {game.description && <span className='line-clamp-2 text-sm text-muted-foreground'>{game.description}</span>}

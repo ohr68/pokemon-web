@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Expand, ExternalLink, Gamepad2, HardDrive, MoreHorizontal, Play as PlayIcon, Settings, Trash2 } from 'lucide-react'
+import { ArrowLeft, Expand, ExternalLink, Gamepad2, MoreHorizontal, Play as PlayIcon, Settings, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu.tsx'
 import { apiUrl, downloadRom, fetchGame, type GameDetails } from '@/api/pokehub/games.ts'
+import { GameIcon } from '@/components/icons/game-icon.tsx'
 import { usePermissions } from '@/hooks/use-permissions.ts'
 import { cacheRom, forgetCachedRom, loadCachedRom, readRomInfo, type RomInfo } from '@/lib/rom-storage.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
@@ -117,9 +118,7 @@ function GamePage ({ game }: { game: GameDetails }) {
 
         <section className='overflow-hidden rounded-2xl border bg-card'>
           <header className='flex items-center gap-4 border-b px-5 py-4'>
-            {game.iconUrl
-              ? <img src={apiUrl(game.iconUrl)} alt='' className='size-10 shrink-0 rounded-lg object-cover' />
-              : <HardDrive className='size-7 shrink-0 text-muted-foreground' />}
+            <GameIcon iconUrl={game.iconUrl} className='size-10 shrink-0 rounded-lg' defaultIconClassName='text-muted-foreground' />
             <div className='flex min-w-0 flex-1 flex-col'>
               <span className='truncate text-lg font-semibold'>{game.name}</span>
               <span className='truncate text-sm text-muted-foreground'>
@@ -243,9 +242,11 @@ function StartScreen ({ game, canStart, message, onStart }: StartScreenProps) {
         backgroundSize: '100% 100%, 6px 6px, 6px 6px'
       }}
     >
-      {game.iconUrl
-        ? <img src={apiUrl(game.iconUrl)} alt='' className='size-16 rounded-xl object-cover shadow-lg shadow-red-500/30 sm:size-20' />
-        : <HardDrive className='size-14 text-red-500 drop-shadow-[0_0_12px_rgba(239,68,68,0.6)] sm:size-20' strokeWidth={1.25} />}
+      <GameIcon
+        iconUrl={game.iconUrl}
+        className='size-16 rounded-xl shadow-lg shadow-red-500/30 sm:size-20'
+        defaultIconClassName='w-24 text-red-500 shadow-none drop-shadow-[0_0_12px_rgba(239,68,68,0.6)] sm:w-28'
+      />
       <h2 className='text-2xl font-bold text-white sm:text-4xl'>{game.name}</h2>
       {isExternal
         ? (

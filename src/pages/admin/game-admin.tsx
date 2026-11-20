@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type PropsWithChildren, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Copy, ExternalLink, Gamepad2, ImagePlus, Power, RefreshCw, Send, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, Copy, ExternalLink, ImagePlus, Power, RefreshCw, Send, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
@@ -26,6 +26,7 @@ import {
 import { readRomInfo } from '@/lib/rom-storage.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { cn } from '@/lib/utils.ts'
+import { CartridgeIcon } from '@/components/icons/cartridge-icon.tsx'
 import { AdminOnly } from './admin-only.tsx'
 
 export function GameAdmin () {
@@ -71,7 +72,7 @@ function GameAdminPage () {
           </Link>
           {icon?.url
             ? <img src={apiUrl(icon.url)} alt='' className='size-12 rounded-xl object-cover' />
-            : <span className='flex size-12 items-center justify-center rounded-xl bg-muted'><Gamepad2 className='size-6' /></span>}
+            : <span className='flex size-12 items-center justify-center rounded-xl bg-muted'><CartridgeIcon className='w-8 text-muted-foreground' /></span>}
           <div className='flex min-w-0 flex-1 flex-col'>
             <h1 className='truncate text-2xl font-bold tracking-tight'>{data.name}</h1>
             <span className='text-sm text-muted-foreground'>{data.slug} · {data.clientId}</span>
@@ -233,7 +234,7 @@ function ImagesSection ({ game, onChanged }: { game: ManagedGame, onChanged: () 
           <span className='text-sm font-medium'>Ícone</span>
           {icon?.url
             ? <img src={apiUrl(icon.url)} alt='' className='size-24 rounded-xl border object-cover' />
-            : <span className='flex size-24 items-center justify-center rounded-xl border bg-muted'><Gamepad2 className='size-8 text-muted-foreground' /></span>}
+            : <span className='flex size-24 items-center justify-center rounded-xl border bg-muted'><CartridgeIcon className='w-14 text-muted-foreground' /></span>}
           <FilePicker accept={IMAGE_TYPES} label='Trocar' disabled={busy !== null} onFile={(f) => upload('icon', f)} />
         </div>
         <div className='flex flex-col items-start gap-2'>

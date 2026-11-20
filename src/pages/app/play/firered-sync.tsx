@@ -5,7 +5,7 @@ import { Link2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import type { User } from 'oidc-client-ts'
 import { Button } from '@/components/ui/button.tsx'
-import { fireRedUserManager } from '@/lib/firered-auth.ts'
+import { fireRedUserManager, getFireRedUser } from '@/lib/firered-auth.ts'
 import { removeLeftGame, syncFireRedSave, type SyncProgress, type SyncResult } from '@/lib/gen3/firered-sync.ts'
 import { PokemonMini } from '@/components/pokemon/pokemon-mini.tsx'
 import { Gen3SaveError } from '@/lib/gen3/save-reader.ts'
@@ -27,12 +27,20 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
   const queryClient = useQueryClient()
 
   useEffect(() => {
-    fireRedUserManager.getUser().then((u) => setUser(u && !u.expired ? u : null)).catch(() => setUser(null))
+    // Renewed with its refresh token if it expired since the last visit.
+    getFireRedUser().then(setUser).catch(() => setUser(null))
 
-    // The sign-in callback on this page may finish after the first read.
+    // Renewals and the sign-in callback on this page load a new user; a renewal that fails
+    // (the PokeHub session ended) removes it, and the panel asks to connect again.
     const onUserLoaded = (u: User) => setUser(u)
+    const onUserUnloaded = () => setUser(null)
     fireRedUserManager.events.addUserLoaded(onUserLoaded)
-    return () => fireRedUserManager.events.removeUserLoaded(onUserLoaded)
+    fireRedUserManager.events.addUserUnloaded(onUserUnloaded)
+
+    return () => {
+      fireRedUserManager.events.removeUserLoaded(onUserLoaded)
+      fireRedUserManager.events.removeUserUnloaded(onUserUnloaded)
+    }
   }, [])
 
   async function handleSync () {

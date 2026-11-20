@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Gamepad2, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import { CartridgeIcon } from '@/components/icons/cartridge-icon.tsx'
 import { toast } from 'sonner'
 import { Seo } from '@/components/seo.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -46,7 +47,7 @@ function GamesAdminPage () {
               <Link key={game.id} to={`/admin/games/${game.id}`} className='flex items-center gap-4 p-4 transition-colors hover:bg-muted/50'>
                 {icon?.url
                   ? <img src={apiUrl(icon.url)} alt='' className='size-10 rounded-lg object-cover' />
-                  : <span className='flex size-10 items-center justify-center rounded-lg bg-muted'><Gamepad2 className='size-5' /></span>}
+                  : <span className='flex size-10 items-center justify-center rounded-lg bg-muted'><CartridgeIcon className='w-7 text-muted-foreground' /></span>}
                 <div className='flex min-w-0 flex-1 flex-col'>
                   <span className='truncate font-semibold'>{game.name}</span>
                   <span className='truncate text-sm text-muted-foreground'>{game.slug} · {rom ? 'com ROM' : 'sem ROM'}</span>
