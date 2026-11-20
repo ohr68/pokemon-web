@@ -4,7 +4,7 @@ import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { fetchMe, fetchMyPokemon } from '@/api/pokehub/trainer.ts'
+import { fetchMe, fetchMyPokemon, fetchMySaves } from '@/api/pokehub/trainer.ts'
 import { useMyProgress } from '@/hooks/use-my-progress.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { signIn } from '@/lib/auth.ts'
@@ -31,6 +31,12 @@ export function MyPokemon () {
   const pokemon = useQuery({
     queryKey: ['pokehub', 'me', 'pokemon'],
     queryFn: fetchMyPokemon,
+    enabled: hasStarter
+  })
+
+  const saves = useQuery({
+    queryKey: ['pokehub', 'me', 'saves'],
+    queryFn: fetchMySaves,
     enabled: hasStarter
   })
 
@@ -94,7 +100,7 @@ export function MyPokemon () {
             )}
 
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
-              {pokemon.data?.map((owned) => <OwnedPokemonCard key={owned.id} pokemon={owned} />)}
+              {pokemon.data?.map((owned) => <OwnedPokemonCard key={owned.id} pokemon={owned} saves={saves.data ?? []} />)}
             </div>
           </>
         )}

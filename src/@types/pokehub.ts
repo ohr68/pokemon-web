@@ -42,6 +42,17 @@ export interface OwnedPokemon {
   origin: string
   isOriginalTrainer: boolean
   obtainedOnUtc: string
+  // Where it is: a game save, or the PokeHub hub when empty.
+  saveId: string | null
+  gameName: string | null
+}
+
+export interface Save {
+  id: string
+  gameId: string
+  gameName: string
+  createdOnUtc: string
+  pokemonCount: number
 }
 
 export interface PokedexProgress {

@@ -1,12 +1,19 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Check, Pencil, Sparkles, X } from 'lucide-react'
+import { ArrowRightLeft, Check, Gamepad2, House, Pencil, Sparkles, X } from 'lucide-react'
 import { toast } from 'sonner'
-import type { OwnedPokemon } from '@/@types/pokehub.ts'
-import { releasePokemon, renamePokemon } from '@/api/pokehub/trainer.ts'
+import type { OwnedPokemon, Save } from '@/@types/pokehub.ts'
+import { movePokemon, releasePokemon, renamePokemon } from '@/api/pokehub/trainer.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu.tsx'
 import { PokemonArtBackdrop } from '@/components/pokemon/pokemon-art-backdrop.tsx'
 import { PokemonTypeBadge } from '@/components/pokemon/pokemon-type-badge.tsx'
 import { getProblem } from '@/lib/pokehub-api.ts'
@@ -19,9 +26,11 @@ const MAX_NICKNAME_LENGTH = 12
 
 export interface OwnedPokemonCardProps {
   pokemon: OwnedPokemon
+  // The trainer's game saves, as places to move the Pokémon to.
+  saves: Save[]
 }
 
-export function OwnedPokemonCard ({ pokemon }: OwnedPokemonCardProps) {
+export function OwnedPokemonCard ({ pokemon, saves }: OwnedPokemonCardProps) {
   const queryClient = useQueryClient()
   const [isRenaming, setIsRenaming] = useState(false)
   const [nickname, setNickname] = useState(pokemon.nickname ?? '')
@@ -39,6 +48,18 @@ export function OwnedPokemonCard ({ pokemon }: OwnedPokemonCardProps) {
       await refresh()
     },
     onError: (error) => toast.error(getProblem(error)?.detail ?? 'Could not rename this Pokémon.')
+  })
+
+  const isInHub = pokemon.saveId === null
+
+  const move = useMutation({
+    mutationFn: movePokemon,
+    onSuccess: async (_, { saveId }) => {
+      const destination = saveId === null ? 'the hub' : saves.find((s) => s.id === saveId)?.gameName
+      toast.success(`${pokemon.nickname ?? speciesName} moved to ${destination}.`)
+      await refresh()
+    },
+    onError: (error) => toast.error(getProblem(error)?.detail ?? 'Could not move this Pokémon.')
   })
 
   const release = useMutation({
@@ -66,6 +87,10 @@ export function OwnedPokemonCard ({ pokemon }: OwnedPokemonCardProps) {
           loading='lazy'
           className='h-4/5 w-4/5 object-contain drop-shadow-lg'
         />
+        <span className='absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-xs font-semibold text-white'>
+          {isInHub ? <House className='size-3' /> : <Gamepad2 className='size-3' />}
+          {isInHub ? 'Hub' : pokemon.gameName}
+        </span>
         {pokemon.isShiny && (
           <span className='absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-xs font-semibold text-yellow-300'>
             <Sparkles className='size-3' /> Shiny
@@ -121,7 +146,38 @@ export function OwnedPokemonCard ({ pokemon }: OwnedPokemonCardProps) {
           <span>{pokemon.isOriginalTrainer ? pokemon.origin : 'Traded'}</span>
         </div>
 
-        {confirmRelease
+        {/* Moves go hub to game or game to hub; between games, through the hub. */}
+        {(!isInHub || saves.length > 0) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant='outline' disabled={move.isPending}>
+                <ArrowRightLeft className='size-4' /> Move
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuLabel>Move {pokemon.nickname ?? speciesName} to</DropdownMenuLabel>
+              {isInHub
+                ? saves.map((save) => (
+                  <DropdownMenuItem key={save.id} onClick={() => move.mutate({ pokemonId: pokemon.id, saveId: save.id })}>
+                    <Gamepad2 className='size-4' /> {save.gameName}
+                  </DropdownMenuItem>
+                ))
+                : (
+                  <DropdownMenuItem onClick={() => move.mutate({ pokemonId: pokemon.id, saveId: null })}>
+                    <House className='size-4' /> PokeHub hub
+                  </DropdownMenuItem>
+                  )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
+        {!isInHub && (
+          <p className='text-xs text-muted-foreground'>
+            In {pokemon.gameName}: release it there, or move it to the hub to trade it.
+          </p>
+        )}
+
+        {isInHub && confirmRelease
           ? (
             <div className='flex gap-2'>
               <Button
@@ -135,9 +191,9 @@ export function OwnedPokemonCard ({ pokemon }: OwnedPokemonCardProps) {
               <Button variant='outline' onClick={() => setConfirmRelease(false)}>Keep</Button>
             </div>
             )
-          : (
+          : isInHub && (
             <Button variant='outline' onClick={() => setConfirmRelease(true)}>Release</Button>
-            )}
+          )}
       </div>
     </div>
   )

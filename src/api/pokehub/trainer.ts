@@ -1,4 +1,4 @@
-import type { OwnedPokemon, PokedexProgress, Trainer } from '@/@types/pokehub.ts'
+import type { OwnedPokemon, PokedexProgress, Save, Trainer } from '@/@types/pokehub.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
 
 // Everything under pokedex/me acts on the signed-in trainer.
@@ -29,6 +29,17 @@ export async function chooseStarter ({ speciesId }: { speciesId: number }): Prom
 
 export async function renamePokemon ({ pokemonId, nickname }: { pokemonId: string, nickname: string | null }) {
   await pokehubApi.put(`pokedex/me/pokemon/${pokemonId}/nickname`, { nickname })
+}
+
+export async function fetchMySaves (): Promise<Save[]> {
+  const response = await pokehubApi.get<Save[]>('pokedex/me/saves')
+
+  return response.data
+}
+
+// saveId empty moves the Pokémon back to the hub.
+export async function movePokemon ({ pokemonId, saveId }: { pokemonId: string, saveId: string | null }) {
+  await pokehubApi.post(`pokedex/me/pokemon/${pokemonId}/move`, { saveId })
 }
 
 export async function releasePokemon ({ pokemonId }: { pokemonId: string }) {

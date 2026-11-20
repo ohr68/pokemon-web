@@ -90,10 +90,11 @@ export function NewTrade ({ myTrainerId }: NewTradeProps) {
           />
           <PokemonPicker
             title='Your Pokémon: pick what you offer'
-            pokemon={mine.data ?? []}
+            // Trades happen from the hub, so Pokémon inside a game save can't be offered.
+            pokemon={(mine.data ?? []).filter((p) => p.saveId === null)}
             selected={myPick}
             onSelect={setMyPick}
-            empty="You don't have any Pokémon to offer."
+            empty="You don't have any Pokémon in the hub to offer. Move one out of a game first."
           />
           <Button
             className='self-start'
