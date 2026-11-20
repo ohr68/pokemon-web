@@ -1,21 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { Spinner } from '@/components/ui/spinner.tsx'
+
+export interface GbaEmulatorHandle {
+  // The game's current save file, as the game last wrote it.
+  getSave: () => Promise<ArrayBuffer>
+}
 
 export interface GbaEmulatorProps {
   rom: ArrayBuffer
   // Keeps the in-game save tied to this ROM across visits.
   gameName: string
+  ref?: Ref<GbaEmulatorHandle>
 }
 
 interface EmulatorMessage {
   source: 'pokehub-emulator'
-  type: 'ready' | 'loaded' | 'started' | 'error'
+  type: 'ready' | 'loaded' | 'started' | 'error' | 'save'
   message?: string
+  requestId?: string
+  bytes?: ArrayBuffer
+  error?: string
 }
 
 // EmulatorJS runs inside its own page (public/emulator) so its globals stay out of the app
 // and leaving this page fully stops it. The ROM bytes are handed over with postMessage.
-export function GbaEmulator ({ rom, gameName }: GbaEmulatorProps) {
+export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [status, setStatus] = useState<'loading' | 'loaded' | 'running' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
@@ -26,6 +35,29 @@ export function GbaEmulator ({ rom, gameName }: GbaEmulatorProps) {
   const sendRom = () => {
     frame.current?.contentWindow?.postMessage({ type: 'load', rom: rom.slice(0), gameName }, window.location.origin)
   }
+
+  // Asks the emulator page for its save and waits for the matching answer.
+  useImperativeHandle(ref, () => ({
+    getSave: () => new Promise<ArrayBuffer>((resolve, reject) => {
+      const requestId = crypto.randomUUID()
+
+      const onAnswer = (event: MessageEvent<EmulatorMessage>) => {
+        if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
+        if (event.data?.type !== 'save' || event.data.requestId !== requestId) return
+
+        window.removeEventListener('message', onAnswer)
+
+        if (event.data.bytes) {
+          resolve(event.data.bytes)
+        } else {
+          reject(new Error(event.data.error ?? 'Could not read the save.'))
+        }
+      }
+
+      window.addEventListener('message', onAnswer)
+      frame.current?.contentWindow?.postMessage({ type: 'getSave', requestId }, window.location.origin)
+    })
+  }), [])
 
   useEffect(() => {
     function onMessage (event: MessageEvent<EmulatorMessage>) {

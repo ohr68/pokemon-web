@@ -25,7 +25,12 @@ export function App () {
       <Helmet titleTemplate='%s | pokemon.app' />
       <ThemeProvider storageKey='pokemonapp-theme' defaultTheme='dark'>
         <Toaster richColors theme='system' />
-        <AuthProvider userManager={userManager} onSigninCallback={onSigninCallback}>
+        {/* Only /auth/callback is pokemon-web's own sign-in return; /play handles FireRed's. */}
+        <AuthProvider
+          userManager={userManager}
+          onSigninCallback={onSigninCallback}
+          skipSigninCallback={window.location.pathname !== '/auth/callback'}
+        >
           <QueryClientProvider client={queryClient}>
             <RouterProvider router={router} />
           </QueryClientProvider>

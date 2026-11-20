@@ -21,6 +21,28 @@
       window.parent.postMessage({ source: 'pokehub-emulator', ...message }, window.location.origin)
     }
 
+    // The app asks for the game's save to sync it to PokeHub. getSaveFile() flushes the
+    // in-memory save first, so it matches what the game last wrote.
+    window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin || event.data?.type !== 'getSave') return
+
+      const { requestId } = event.data
+
+      try {
+        const save = window.EJS_emulator?.gameManager?.getSaveFile()
+
+        if (!save || save.length === 0) {
+          notify({ type: 'save', requestId, error: 'The game has no save yet. Save in the game first.' })
+          return
+        }
+
+        const bytes = save.buffer.slice(save.byteOffset, save.byteOffset + save.byteLength)
+        notify({ type: 'save', requestId, bytes })
+      } catch (error) {
+        notify({ type: 'save', requestId, error: 'Start the game before syncing.' })
+      }
+    })
+
     window.addEventListener('message', (event) => {
       if (event.origin !== window.location.origin || event.data?.type !== 'load' || window.EJS_gameUrl) return
 

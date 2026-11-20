@@ -5,12 +5,27 @@ import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { forgetRom, loadRom, readRomInfo, saveRom, type StoredRom } from '@/lib/rom-storage.ts'
-import { GbaEmulator } from './gba-emulator.tsx'
+import { GbaEmulator, type GbaEmulatorHandle } from './gba-emulator.tsx'
+import { FireRedSync } from './firered-sync.tsx'
+import { fireRedUserManager, isFireRedCallback } from '@/lib/firered-auth.ts'
+import { useNavigate } from 'react-router-dom'
 
 export function Play () {
   const [rom, setRom] = useState<StoredRom | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const fileInput = useRef<HTMLInputElement>(null)
+  const emulator = useRef<GbaEmulatorHandle>(null)
+  const navigate = useNavigate()
+
+  // Back from connecting FireRed to PokeHub: finish its sign-in and clean the URL.
+  useEffect(() => {
+    if (!isFireRedCallback()) return
+
+    fireRedUserManager.signinRedirectCallback()
+      .then(() => toast.success('FireRed is connected to PokeHub.'))
+      .catch(() => toast.error('Connecting FireRed to PokeHub failed.'))
+      .finally(() => navigate('/play', { replace: true }))
+  }, [navigate])
 
   useEffect(() => {
     loadRom()
@@ -98,7 +113,14 @@ export function Play () {
             )}
 
             {/* Keyed by game, so changing ROM starts a fresh emulator. */}
-            <GbaEmulator key={`${info.gameCode}-${rom.fileName}`} rom={rom.bytes} gameName={`gba-${info.gameCode}`} />
+            <GbaEmulator
+              key={`${info.gameCode}-${rom.fileName}`}
+              ref={emulator}
+              rom={rom.bytes}
+              gameName={`gba-${info.gameCode}`}
+            />
+
+            {info.isFireRed && <FireRedSync emulator={emulator} />}
 
             <p className='text-xs text-muted-foreground'>
               In-game saves and save states are kept in this browser. Use the emulator's menu to see or change the controls.
