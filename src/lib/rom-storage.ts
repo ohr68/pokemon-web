@@ -1,17 +1,9 @@
-// Keeps the player's own GBA ROM in this browser's IndexedDB, so it's picked once and never
-// uploaded anywhere. Clearing site data (or "Forget ROM") removes it.
+// Keeps game ROMs in this browser's IndexedDB: a game's ROM is downloaded from PokeHub once,
+// then reused until the admin uploads a new one (its SHA-256 changes). Clearing site data (or
+// "Limpar cache da ROM") removes them.
 
 const DB_NAME = 'pokemon-web-roms'
 const STORE = 'roms'
-const KEY = 'gba'
-
-export interface StoredRom {
-  fileName: string
-  bytes: ArrayBuffer
-  // From the cartridge header.
-  title: string
-  gameCode: string
-}
 
 export interface RomInfo {
   title: string
@@ -38,6 +30,11 @@ export function readRomInfo (bytes: ArrayBuffer): RomInfo | null {
   return { title, gameCode, isFireRed: gameCode.startsWith('BPR') }
 }
 
+interface CachedRom {
+  sha256: string
+  bytes: ArrayBuffer
+}
+
 function openDb (): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1)
@@ -61,27 +58,19 @@ async function run<T> (mode: IDBTransactionMode, action: (store: IDBObjectStore)
   }
 }
 
-export async function saveRom (file: File): Promise<StoredRom> {
-  const bytes = await file.arrayBuffer()
-  const info = readRomInfo(bytes)
+const keyFor = (slug: string) => `game:${slug}`
 
-  if (!info) {
-    throw new Error("This file doesn't look like a GBA ROM.")
-  }
+/** The game's cached ROM, if it is still the version PokeHub has. */
+export async function loadCachedRom (slug: string, sha256: string): Promise<ArrayBuffer | null> {
+  const cached = await run<CachedRom | undefined>('readonly', (store) => store.get(keyFor(slug)))
 
-  const rom: StoredRom = { fileName: file.name, bytes, title: info.title, gameCode: info.gameCode }
-
-  await run('readwrite', (store) => store.put(rom, KEY))
-
-  return rom
+  return cached?.sha256 === sha256 ? cached.bytes : null
 }
 
-export async function loadRom (): Promise<StoredRom | null> {
-  const rom = await run<StoredRom | undefined>('readonly', (store) => store.get(KEY))
-
-  return rom ?? null
+export async function cacheRom (slug: string, sha256: string, bytes: ArrayBuffer): Promise<void> {
+  await run('readwrite', (store) => store.put({ sha256, bytes } satisfies CachedRom, keyFor(slug)))
 }
 
-export async function forgetRom (): Promise<void> {
-  await run('readwrite', (store) => store.delete(KEY))
+export async function forgetCachedRom (slug: string): Promise<void> {
+  await run('readwrite', (store) => store.delete(keyFor(slug)))
 }

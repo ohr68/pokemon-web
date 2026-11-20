@@ -52,7 +52,7 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
     } catch (error) {
       const message = error instanceof Gen3SaveError || error instanceof Error
         ? getProblem(error)?.detail ?? error.message
-        : 'The sync failed.'
+        : 'A sincronização falhou.'
       toast.error(message)
     } finally {
       setProgress(null)
@@ -66,68 +66,66 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
 
     try {
       const removed = await removeLeftGame(result.presentCatchKeys)
-      toast.success(`${removed} Pokémon removed from PokeHub.`)
+      toast.success(`${removed} Pokémon removidos do PokeHub.`)
       setResult({ ...result, leftGame: [] })
     } catch (error) {
-      toast.error(getProblem(error)?.detail ?? 'Could not remove them.')
+      toast.error(getProblem(error)?.detail ?? 'Não foi possível removê-los.')
     } finally {
       setIsRemoving(false)
     }
   }
 
   return (
-    <section className='flex flex-col gap-3 rounded-xl border p-4'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <div className='flex flex-col'>
-          <h2 className='font-semibold'>Sync to PokeHub</h2>
-          <p className='text-sm text-muted-foreground'>
-            Backs up your save file on PokeHub and brings your party and PC boxes into your FireRed
-            save there. Save in the game first: the sync reads the last in-game save.
-          </p>
+    <section className='flex flex-col gap-4 rounded-2xl border bg-card p-5'>
+      <div className='flex flex-wrap items-center gap-4'>
+        <Link2 className='size-6 shrink-0 text-muted-foreground' />
+        <div className='flex min-w-0 flex-1 flex-col'>
+          <h2 className='text-lg font-semibold'>Sincronizar com PokeHub</h2>
+          <p className='text-sm text-muted-foreground'>Salve dentro do jogo antes de sincronizar.</p>
         </div>
 
         {user
           ? (
             <Button onClick={handleSync} disabled={progress !== null}>
               <RefreshCw className={progress ? 'size-4 animate-spin' : 'size-4'} />
-              {progress ? `Syncing ${progress.done}/${progress.total}` : 'Sync Pokémon'}
+              {progress ? `Sincronizando ${progress.done}/${progress.total}` : 'Sincronizar Pokémon'}
             </Button>
             )
           : (
             // Signs in with FireRed's own client; Keycloak remembers the PokeHub session.
             <Button variant='outline' onClick={() => fireRedUserManager.signinRedirect()}>
-              <Link2 className='size-4' /> Connect FireRed to PokeHub
+              Conectar ao PokeHub
             </Button>
             )}
       </div>
 
       {result && (
         <p className='text-sm text-muted-foreground'>
-          {result.backup.isNew ? 'Save file backed up on PokeHub' : 'Save file unchanged since the last backup'}{' '}
+          {result.backup.isNew ? 'Backup do save feito no PokeHub' : 'Save igual ao último backup'}{' '}
           ({new Date(result.backup.uploadedOnUtc).toLocaleString()}).
         </p>
       )}
 
       {result && (
         <p className='text-sm'>
-          Found <strong>{result.found}</strong> Pokémon: <strong>{result.added}</strong> new in PokeHub,{' '}
-          {result.alreadySynced} already there{result.skipped > 0 ? `, ${result.skipped} skipped (eggs or unreadable)` : ''}.{' '}
-          <Link to='/my-pokemon' className='underline underline-offset-4'>See them in Meus Pokémons</Link>
+          <strong>{result.found}</strong> Pokémon encontrados: <strong>{result.added}</strong> novos no PokeHub,{' '}
+          {result.alreadySynced} já estavam lá{result.skipped > 0 ? `, ${result.skipped} ignorados (ovos ou ilegíveis)` : ''}.{' '}
+          <Link to='/my-pokemon' className='underline underline-offset-4'>Ver em Meus Pokémons</Link>
         </p>
       )}
 
       {result && result.leftGame.length > 0 && (
         <div className='flex flex-col gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3'>
           <p className='text-sm'>
-            <strong>{result.leftGame.length}</strong> Pokémon synced before are no longer in your FireRed save
-            (released or traded away in the game). Remove them from PokeHub too?
+            <strong>{result.leftGame.length}</strong> Pokémon sincronizados antes não estão mais no seu save do FireRed
+            (soltos ou trocados no jogo). Remover do PokeHub também?
           </p>
           <div className='grid grid-cols-3 gap-2 sm:grid-cols-6'>
             {result.leftGame.map((p) => <PokemonMini key={p.id} {...p} />)}
           </div>
           <div className='flex gap-2'>
-            <Button variant='destructive' disabled={isRemoving} onClick={handleRemove}>Remove from PokeHub</Button>
-            <Button variant='outline' disabled={isRemoving} onClick={() => setResult({ ...result, leftGame: [] })}>Keep them</Button>
+            <Button variant='destructive' disabled={isRemoving} onClick={handleRemove}>Remover do PokeHub</Button>
+            <Button variant='outline' disabled={isRemoving} onClick={() => setResult({ ...result, leftGame: [] })}>Manter</Button>
           </div>
         </div>
       )}

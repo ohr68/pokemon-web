@@ -68,13 +68,13 @@ export async function deliverToFireRed (saveFile: ArrayBuffer): Promise<Delivery
     const species = speciesById.get(pokemon.speciesId)
 
     if (!species) {
-      notDelivered.push({ pokemon, reason: "FireRed doesn't have this species" })
+      notDelivered.push({ pokemon, reason: 'o FireRed não tem essa espécie' })
       continue
     }
 
     const slot = free.shift()
     if (slot === undefined) {
-      notDelivered.push({ pokemon, reason: 'No free PC box slot' })
+      notDelivered.push({ pokemon, reason: 'não há espaço livre nas caixas do PC' })
       continue
     }
 

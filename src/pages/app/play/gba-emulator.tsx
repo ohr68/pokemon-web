@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
-import { Spinner } from '@/components/ui/spinner.tsx'
+import { cn } from '@/lib/utils.ts'
 
 export interface GbaEmulatorHandle {
   // Starts the game if it isn't running yet, as if the player pressed Start Game. Call it
@@ -7,15 +7,32 @@ export interface GbaEmulatorHandle {
   start: () => Promise<void>
   // The game's current save file, as the game last wrote it.
   getSave: () => Promise<ArrayBuffer>
+  // The keyboard keys for each GBA button, as the emulator has them now.
+  getControls: () => Array<{ button: string, key: string }>
   // Replaces the game's save and restarts the game from it.
   restoreSave: (bytes: ArrayBuffer) => Promise<void>
 }
+
+export type EmulatorStatus = 'loading' | 'loaded' | 'running' | 'error'
 
 export interface GbaEmulatorProps {
   rom: ArrayBuffer
   // Keeps the in-game save tied to this ROM across visits.
   gameName: string
   ref?: Ref<GbaEmulatorHandle>
+  onStatusChange?: (status: EmulatorStatus) => void
+  className?: string
+}
+
+// EmulatorJS's button order for its GBA controls, and the names players know them by.
+const BUTTONS: Array<[index: number, name: string]> = [
+  [8, 'A'], [0, 'B'], [3, 'Start'], [2, 'Select'], [10, 'L'], [11, 'R'],
+  [4, '↑'], [5, '↓'], [6, '←'], [7, '→']
+]
+
+function keyName (keyCode: number): string {
+  const named: Record<number, string> = { 13: 'Enter', 16: 'Shift', 32: 'Espaço', 37: '←', 38: '↑', 39: '→', 40: '↓' }
+  return named[keyCode] ?? String.fromCharCode(keyCode)
 }
 
 interface EmulatorMessage {
@@ -31,9 +48,9 @@ const START_TIMEOUT = 20_000
 
 // EmulatorJS runs inside its own page (public/emulator) so its globals stay out of the app
 // and leaving this page fully stops it. The ROM bytes are handed over with postMessage.
-export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
+export function GbaEmulator ({ rom, gameName, ref, onStatusChange, className }: GbaEmulatorProps) {
   const frame = useRef<HTMLIFrameElement>(null)
-  const [status, setStatus] = useState<'loading' | 'loaded' | 'running' | 'error'>('loading')
+  const [status, setStatus] = useState<EmulatorStatus>('loading')
   const [error, setError] = useState<string | null>(null)
   // Read by the handle, which outlives renders.
   const isRunning = useRef(false)
@@ -98,10 +115,23 @@ export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
       if (!answer.bytes) throw new Error('Could not read the save.')
       return answer.bytes
     },
+    getControls: () => {
+      const controls = (frame.current?.contentWindow as (Window & { EJS_emulator?: { controls?: Record<number, Record<number, { value?: number }>> } }) | null)
+        ?.EJS_emulator?.controls?.[0]
+
+      return BUTTONS.flatMap(([index, button]) => {
+        const keyCode = controls?.[index]?.value
+        return keyCode ? [{ button, key: keyName(keyCode) }] : []
+      })
+    },
     restoreSave: async (bytes) => {
       await ask({ type: 'restoreSave', bytes }, 'restored')
     }
   }), [])
+
+  useEffect(() => {
+    onStatusChange?.(status)
+  }, [status, onStatusChange])
 
   useEffect(() => {
     function onMessage (event: MessageEvent<EmulatorMessage>) {
@@ -135,7 +165,7 @@ export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
   }, [rom, gameName])
 
   return (
-    <div className='relative w-full overflow-hidden rounded-xl border bg-black' style={{ aspectRatio: '3 / 2' }}>
+    <div className={cn('relative w-full overflow-hidden rounded-xl border bg-black', className)} style={{ aspectRatio: '3 / 2' }}>
       <iframe
         ref={frame}
         src='/emulator/index.html'
@@ -144,11 +174,6 @@ export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
         className='absolute inset-0 size-full'
         allow='gamepad; fullscreen; autoplay'
       />
-      {status === 'loading' && (
-        <div className='pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/60 px-3 py-1 text-xs text-white'>
-          <Spinner className='size-3' /> Loading the emulator...
-        </div>
-      )}
       {status === 'error' && (
         <p className='absolute inset-x-0 bottom-3 text-center text-sm text-red-400'>{error}</p>
       )}

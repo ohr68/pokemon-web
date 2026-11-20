@@ -8,6 +8,9 @@ import { AuthCallback } from '@/pages/auth/auth-callback.tsx'
 import { MyPokemon } from '@/pages/app/my-pokemon/my-pokemon.tsx'
 import { Trades } from '@/pages/app/trades/trades.tsx'
 import { Play } from '@/pages/app/play/play.tsx'
+import { Games } from '@/pages/app/play/games.tsx'
+import { GamesAdmin } from '@/pages/admin/games-admin.tsx'
+import { GameAdmin } from '@/pages/admin/game-admin.tsx'
 import { Pokedex } from '@/pages/app/pokedex/pokedex.tsx'
 import { PokemonDetails } from '@/pages/app/pokedex/pokemon-details.tsx'
 
@@ -21,7 +24,10 @@ export const router = createBrowserRouter([
       { path: '/details/:name', element: <PokemonDetails /> },
       { path: '/my-pokemon', element: <MyPokemon /> },
       { path: '/trades', element: <Trades /> },
-      { path: '/play', element: <Play /> }
+      { path: '/play', element: <Games /> },
+      { path: '/play/:slug', element: <Play /> },
+      { path: '/admin/games', element: <GamesAdmin /> },
+      { path: '/admin/games/:gameId', element: <GameAdmin /> }
     ]
   },
   // The sign-in page has its own full-screen layout.

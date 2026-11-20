@@ -44,10 +44,10 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
 
       await emulator.current.restoreSave(await downloadBackup(backup.id))
 
-      toast.success(`Restored the save from ${formatDate(backup.uploadedOnUtc)}. The game restarted from it.`)
+      toast.success(`Save de ${formatDate(backup.uploadedOnUtc)} restaurado. O jogo reiniciou a partir dele.`)
       setConfirming(null)
     } catch (error) {
-      toast.error(getProblem(error)?.detail ?? (error instanceof Error ? error.message : 'Could not restore the save.'))
+      toast.error(getProblem(error)?.detail ?? (error instanceof Error ? error.message : 'Não foi possível restaurar o save.'))
     } finally {
       setIsRestoring(false)
       await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey })
@@ -62,29 +62,29 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
     >
       <summary className='flex cursor-pointer items-center gap-2 text-sm font-medium'>
         <History className='size-4' />
-        Save backups on PokeHub
+        Backups do save no PokeHub
         {backups.data && <span className='text-muted-foreground'>({backups.data.length})</span>}
       </summary>
 
       <div className='mt-3 flex flex-col gap-2'>
-        {backups.isPending && <p className='text-sm text-muted-foreground'>Loading...</p>}
-        {backups.isError && <p className='text-sm text-red-500'>Could not load the backups.</p>}
+        {backups.isPending && <p className='text-sm text-muted-foreground'>Carregando...</p>}
+        {backups.isError && <p className='text-sm text-red-500'>Não foi possível carregar os backups.</p>}
         {backups.data?.length === 0 && (
-          <p className='text-sm text-muted-foreground'>No backups yet. Syncing backs up your save.</p>
+          <p className='text-sm text-muted-foreground'>Nenhum backup ainda. Sincronizar faz um backup do save.</p>
         )}
 
         {confirming && (
           <div className='flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm'>
             <p>
-              Restore the save from <strong>{formatDate(confirming.uploadedOnUtc)}</strong>? Your current save is
-              backed up first, then the game restarts from the restored one.
+              Restaurar o save de <strong>{formatDate(confirming.uploadedOnUtc)}</strong>? O save atual ganha um
+              backup antes, e o jogo reinicia a partir do restaurado.
             </p>
             <div className='flex gap-2'>
               <Button size='sm' disabled={isRestoring} onClick={() => handleRestore(confirming)}>
-                {isRestoring ? 'Restoring...' : 'Restore'}
+                {isRestoring ? 'Restaurando...' : 'Restaurar'}
               </Button>
               <Button size='sm' variant='outline' disabled={isRestoring} onClick={() => setConfirming(null)}>
-                Cancel
+                Cancelar
               </Button>
             </div>
           </div>
@@ -95,11 +95,11 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
             <li key={backup.id} className='flex items-center justify-between gap-3 py-2 text-sm'>
               <span>
                 {formatDate(backup.uploadedOnUtc)}
-                {index === 0 && <span className='ml-2 text-xs text-muted-foreground'>latest</span>}
+                {index === 0 && <span className='ml-2 text-xs text-muted-foreground'>mais recente</span>}
                 <span className='ml-2 text-xs text-muted-foreground'>{Math.round(backup.sizeBytes / 1024)} KB</span>
               </span>
               <Button size='sm' variant='outline' disabled={isRestoring} onClick={() => setConfirming(backup)}>
-                Restore
+                Restaurar
               </Button>
             </li>
           ))}

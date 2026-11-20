@@ -74,7 +74,7 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
       await started
       await action()
     } catch (error) {
-      toast.error(getProblem(error)?.detail ?? (error instanceof Error ? error.message : 'Something went wrong.'))
+      toast.error(getProblem(error)?.detail ?? (error instanceof Error ? error.message : 'Algo deu errado.'))
     } finally {
       setIsWorking(false)
       await refresh()
@@ -86,7 +86,7 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
 
     if (result.delivered.length > 0) {
       await emulator.current!.restoreSave(result.save)
-      toast.success(`${result.delivered.length} Pokémon are in your PC boxes now. The game restarted.`)
+      toast.success(`${result.delivered.length} Pokémon estão nas suas caixas do PC agora. O jogo reiniciou.`)
     }
 
     setLastDelivery(result)
@@ -118,7 +118,7 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
     const changed = await withdrawFromFireRed(await readAndBackUp(), [...chosen])
     await emulator.current!.restoreSave(changed)
 
-    toast.success(`${chosen.size} Pokémon moved to the PokeHub hub. The game restarted.`)
+    toast.success(`${chosen.size} Pokémon foram para o hub do PokeHub. O jogo reiniciou.`)
     setBoxes(null)
     setChosen(new Set())
   })
@@ -135,20 +135,20 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
   return (
     <div className='flex flex-col gap-4 rounded-lg border p-3'>
       <div className='flex flex-col gap-1'>
-        <h3 className='text-sm font-medium'>Move Pokémon between PokeHub and FireRed</h3>
+        <h3 className='text-sm font-medium'>Mover Pokémon entre o PokeHub e o FireRed</h3>
         <p className='text-xs text-muted-foreground'>
-          Save in the game first: the game restarts from your last in-game save, which is backed up on PokeHub
-          before it changes. Only PC box Pokémon can leave the game.
+          Salve dentro do jogo antes: o jogo reinicia a partir do último save, que ganha um backup no PokeHub
+          antes de mudar. Só Pokémon das caixas do PC saem do jogo.
         </p>
       </div>
 
       <div className='flex flex-col gap-2'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <span className='text-sm'>
-            <strong>{waiting.length}</strong> Pokémon waiting to go into FireRed
+            <strong>{waiting.length}</strong> Pokémon aguardando para entrar no FireRed
           </span>
           <Button size='sm' disabled={isWorking || waiting.length === 0} onClick={handleDeliver}>
-            <ArrowDownToLine className='size-4' /> Put them in my PC
+            <ArrowDownToLine className='size-4' />Colocar no meu PC
           </Button>
         </div>
 
@@ -162,7 +162,7 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
           <ul className='text-xs text-amber-600 dark:text-amber-400'>
             {lastDelivery.notDelivered.map(({ pokemon, reason }) => (
               <li key={pokemon.id}>
-                {pokemon.nickname ?? pokemon.speciesName}: {reason}. Move it back to the hub in Meus Pokémons.
+                {pokemon.nickname ?? pokemon.speciesName}: {reason}. Devolva ao hub em Meus Pokémons.
               </li>
             ))}
           </ul>
@@ -171,20 +171,20 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
 
       <div className='flex flex-col gap-2 border-t pt-3'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
-          <span className='text-sm'>Send Pokémon from your PC boxes to the hub</span>
+          <span className='text-sm'>Enviar Pokémon das caixas do PC para o hub</span>
           <div className='flex gap-2'>
             <Button size='sm' variant='outline' disabled={isWorking} onClick={handleReadBoxes}>
-              <ArrowUpFromLine className='size-4' /> {boxes ? 'Read the boxes again' : 'Choose from my PC'}
+              <ArrowUpFromLine className='size-4' /> {boxes ? 'Ler as caixas de novo' : 'Escolher no meu PC'}
             </Button>
             {boxes && (
               <Button size='sm' disabled={isWorking || chosen.size === 0} onClick={handleWithdraw}>
-                Send {chosen.size} to PokeHub
+                Enviar {chosen.size} ao PokeHub
               </Button>
             )}
           </div>
         </div>
 
-        {boxes?.length === 0 && <p className='text-sm text-muted-foreground'>Your PC boxes are empty.</p>}
+        {boxes?.length === 0 && <p className='text-sm text-muted-foreground'>Suas caixas do PC estão vazias.</p>}
 
         {boxes && boxes.length > 0 && (
           <div className='grid max-h-96 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-6'>
@@ -200,7 +200,7 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
                 )}
               >
                 <PokemonMini {...p} />
-                <span className='text-[10px] text-muted-foreground'>Box {p.box} · {p.slot}</span>
+                <span className='text-[10px] text-muted-foreground'>Caixa {p.box} · {p.slot}</span>
               </button>
             ))}
           </div>
