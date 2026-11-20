@@ -1,12 +1,15 @@
-import type { PropsWithChildren } from 'react'
+import type { PropsWithChildren, ReactNode } from 'react'
 import { cn } from '@/lib/utils.ts'
 
 export interface PokedexFrameProps extends PropsWithChildren {
   className?: string
+  // A second, smaller screen below the main one, like the device's data display.
+  secondary?: ReactNode
+  secondaryClassName?: string
 }
 
 // A red, device-like shell with the classic indicator lights, wrapping the "screen".
-export function PokedexFrame ({ children, className }: PokedexFrameProps) {
+export function PokedexFrame ({ children, className, secondary, secondaryClassName }: PokedexFrameProps) {
   return (
     <div
       className={cn(
@@ -24,6 +27,14 @@ export function PokedexFrame ({ children, className }: PokedexFrameProps) {
       <div className='rounded-xl bg-zinc-200 p-2 shadow-inner ring-1 ring-black/30 sm:p-3'>
         {children}
       </div>
+
+      {secondary && (
+        // Always a dark display, whatever the app theme: "dark" switches the theme
+        // colors inside it.
+        <div className={cn('dark rounded-xl bg-zinc-900 p-2 text-foreground sm:p-3 shadow-inner ring-1 ring-black/40', secondaryClassName)}>
+          {secondary}
+        </div>
+      )}
 
       <div aria-hidden className='flex items-center justify-between px-1'>
         <span className='size-6 rounded-full bg-red-900/70 ring-1 ring-black/30' />

@@ -3,11 +3,9 @@ import { useAuth } from 'react-oidc-context'
 import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
-import { Button } from '@/components/ui/button.tsx'
 import { fetchMe, fetchMyPokemon, fetchMySaves } from '@/api/pokehub/trainer.ts'
 import { useMyProgress } from '@/hooks/use-my-progress.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
-import { signIn } from '@/lib/auth.ts'
 import { OwnedPokemonCard } from './owned-pokemon-card.tsx'
 import { PokedexProgress } from './pokedex-progress.tsx'
 import { StarterPicker } from './starter-picker.tsx'
@@ -44,20 +42,6 @@ export function MyPokemon () {
 
   if (auth.isLoading || (auth.isAuthenticated && trainer.isLoading)) {
     return <PageLoading />
-  }
-
-  // Shown instead of redirecting automatically: an automatic sign-in here would race
-  // with signing out from this page.
-  if (!auth.isAuthenticated) {
-    return (
-      <div className='mx-auto flex max-w-md flex-col items-center gap-4 rounded-xl border p-8 text-center'>
-        <h1 className='text-xl font-semibold'>Meus Pokémons</h1>
-        <p className='text-sm text-muted-foreground'>
-          Sign in to choose your starter and follow your Pokédex.
-        </p>
-        <Button onClick={() => signIn({ returnTo: '/my-pokemon' })}>Sign in</Button>
-      </div>
-    )
   }
 
   const isPreparing = getProblem(trainer.error)?.status === 404

@@ -24,11 +24,15 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
   async function handleRestore (backup: SaveFileBackup) {
     if (!emulator.current) return
 
+    // Started right away, inside the click, so the browser allows the game's sound.
+    const started = emulator.current.start()
     setIsRestoring(true)
 
     try {
+      await started
+
       // The save in the browser is backed up first, so restoring never loses progress.
-      // Skipped when there is no save yet (a new game); fails when the game isn't running.
+      // Skipped when there is no save yet (a new game).
       const current = await emulator.current.getSave().catch((error: Error) => {
         if (error.message.includes('no save')) return null
         throw error

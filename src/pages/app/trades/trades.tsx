@@ -5,8 +5,6 @@ import { fetchMe } from '@/api/pokehub/trainer.ts'
 import { fetchMyTrades } from '@/api/pokehub/trades.ts'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { Seo } from '@/components/seo.tsx'
-import { Button } from '@/components/ui/button.tsx'
-import { signIn } from '@/lib/auth.ts'
 import { NewTrade } from './new-trade.tsx'
 import { TradeCard } from './trade-card.tsx'
 
@@ -30,16 +28,6 @@ export function Trades () {
 
   if (auth.isLoading || (auth.isAuthenticated && (trainer.isLoading || trades.isLoading))) {
     return <PageLoading />
-  }
-
-  if (!auth.isAuthenticated) {
-    return (
-      <div className='mx-auto flex max-w-md flex-col items-center gap-4 rounded-xl border p-8 text-center'>
-        <h1 className='text-xl font-semibold'>Trocas</h1>
-        <p className='text-sm text-muted-foreground'>Sign in to trade Pokémon with your friends.</p>
-        <Button onClick={() => signIn({ returnTo: '/trades' })}>Sign in</Button>
-      </div>
-    )
   }
 
   if (!trainer.data) {

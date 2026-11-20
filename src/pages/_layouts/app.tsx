@@ -1,11 +1,16 @@
 import { useEffect } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from 'react-oidc-context'
 import { api } from '@/lib/axios'
 import { isAxiosError } from 'axios'
 import { Header } from '@/components/header'
+import { LoginScreen } from '@/components/login-screen.tsx'
+import { PageLoading } from '@/components/page-loading.tsx'
 
 export function AppLayout () {
   const navigate = useNavigate()
+  const location = useLocation()
+  const auth = useAuth()
 
   useEffect(() => {
     const interceptorId = api.interceptors.response.use(
@@ -28,6 +33,16 @@ export function AppLayout () {
       api.interceptors.response.eject(interceptorId)
     }
   }, [navigate])
+
+  if (auth.isLoading) {
+    return <PageLoading />
+  }
+
+  // Signed out, the whole app is the sign-in page, without the navbar. Shown instead of
+  // redirecting automatically: an automatic sign-in would race with signing out.
+  if (!auth.isAuthenticated) {
+    return <LoginScreen returnTo={location.pathname + location.search} />
+  }
 
   return (
     <div className='flex flex-col min-h-screen antialiased'>

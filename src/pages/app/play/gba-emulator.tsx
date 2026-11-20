@@ -2,6 +2,9 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { Spinner } from '@/components/ui/spinner.tsx'
 
 export interface GbaEmulatorHandle {
+  // Starts the game if it isn't running yet, as if the player pressed Start Game. Call it
+  // straight from a click: browsers only allow the game's sound after one.
+  start: () => Promise<void>
   // The game's current save file, as the game last wrote it.
   getSave: () => Promise<ArrayBuffer>
   // Replaces the game's save and restarts the game from it.
@@ -24,12 +27,16 @@ interface EmulatorMessage {
   error?: string
 }
 
+const START_TIMEOUT = 20_000
+
 // EmulatorJS runs inside its own page (public/emulator) so its globals stay out of the app
 // and leaving this page fully stops it. The ROM bytes are handed over with postMessage.
 export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [status, setStatus] = useState<'loading' | 'loaded' | 'running' | 'error'>('loading')
   const [error, setError] = useState<string | null>(null)
+  // Read by the handle, which outlives renders.
+  const isRunning = useRef(false)
 
   // A copy, so the stored ROM stays usable if the emulator restarts. Sent both when the
   // emulator page says it's ready and when the iframe finishes loading, in case the ready
@@ -61,6 +68,31 @@ export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
     })
 
   useImperativeHandle(ref, () => ({
+    start: () => {
+      if (isRunning.current) return Promise.resolve()
+
+      const button = frame.current?.contentDocument?.querySelector<HTMLElement>('.ejs_start_button')
+      if (!button) return Promise.reject(new Error('The emulator is still loading. Try again in a moment.'))
+
+      return new Promise<void>((resolve, reject) => {
+        const timeout = window.setTimeout(() => {
+          window.removeEventListener('message', onStarted)
+          reject(new Error("The game didn't start. Press Start Game, then try again."))
+        }, START_TIMEOUT)
+
+        function onStarted (event: MessageEvent<EmulatorMessage>) {
+          if (event.source !== frame.current?.contentWindow || event.data?.type !== 'started') return
+
+          window.clearTimeout(timeout)
+          window.removeEventListener('message', onStarted)
+          resolve()
+        }
+
+        window.addEventListener('message', onStarted)
+        // Same origin: the click reaches the emulator page directly, within the player's own click.
+        button.click()
+      })
+    },
     getSave: async () => {
       const answer = await ask({ type: 'getSave' }, 'save')
       if (!answer.bytes) throw new Error('Could not read the save.')
@@ -82,6 +114,7 @@ export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
         // The emulator shows its Start button; the player's click on it allows sound.
         setStatus('loaded')
       } else if (event.data.type === 'started') {
+        isRunning.current = true
         setStatus('running')
       } else if (event.data.type === 'error') {
         setStatus('error')

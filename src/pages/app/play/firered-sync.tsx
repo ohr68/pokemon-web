@@ -28,15 +28,24 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
 
   useEffect(() => {
     fireRedUserManager.getUser().then((u) => setUser(u && !u.expired ? u : null)).catch(() => setUser(null))
+
+    // The sign-in callback on this page may finish after the first read.
+    const onUserLoaded = (u: User) => setUser(u)
+    fireRedUserManager.events.addUserLoaded(onUserLoaded)
+    return () => fireRedUserManager.events.removeUserLoaded(onUserLoaded)
   }, [])
 
   async function handleSync () {
     if (!emulator.current) return
 
+    // Started right away, inside the click, so the browser allows the game's sound.
+    const started = emulator.current.start()
+
     setResult(null)
     setProgress({ done: 0, total: 0 })
 
     try {
+      await started
       const save = await emulator.current.getSave()
       setResult(await syncFireRedSave(save, setProgress))
       await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey })

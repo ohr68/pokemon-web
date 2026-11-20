@@ -13,8 +13,7 @@ import { PokemonTypeBadge } from '@/components/pokemon/pokemon-type-badge.tsx'
 import { PokemonAbout } from '@/components/pokemon/pokemon-about.tsx'
 import { PokemonStats } from '@/components/pokemon/pokemon-stats.tsx'
 import { PokemonEvolutionChain } from '@/components/pokemon/pokemon-evolution-chain.tsx'
-import { Separator } from '@/components/ui/separator.tsx'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.tsx'
 
 export function PokemonDetails () {
   const { name } = useParams<{ name: string }>()
@@ -35,6 +34,22 @@ export function PokemonDetails () {
 
   const types = pokemon?.types.map(({ type }) => type.name) ?? []
 
+  const evolution = (
+    <div className='flex flex-col gap-2'>
+      <span className='text-xs font-semibold uppercase tracking-widest text-muted-foreground'>Evolution</span>
+      <PokemonEvolutionChain url={species?.evolutionChain.url} currentName={species?.name} />
+    </div>
+  )
+
+  // Like the games' special categories; most species have none.
+  const category = species?.isMythical
+    ? { label: 'Mythical', className: 'bg-fuchsia-600' }
+    : species?.isLegendary
+      ? { label: 'Legendary', className: 'bg-amber-500' }
+      : species?.isBaby
+        ? { label: 'Baby', className: 'bg-sky-500' }
+        : null
+
   return (
     <>
       <Seo
@@ -52,6 +67,11 @@ export function PokemonDetails () {
             <div className='flex items-baseline gap-3'>
               <span className='font-semibold text-2xl'>{camelCase(pokemon?.name ?? 'Pokemon name')}</span>
               <span className='text-muted-foreground font-semibold'>{getFormattedNumber(pokemon?.id ?? null)}</span>
+              {category && (
+                <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold text-white', category.className)}>
+                  {category.label}
+                </span>
+              )}
             </div>
             <div className='flex'>
               {types.map((type) => (
@@ -60,8 +80,10 @@ export function PokemonDetails () {
             </div>
           </div>
         </div>
-        <div className='flex w-full p-4'>
-          <PokedexFrame>
+        <div className='flex w-full py-4 sm:p-4'>
+          {/* The evolutions: on phones a second screen below the art, on larger screens a
+              black panel over its bottom-right corner. */}
+          <PokedexFrame secondary={pokemon && evolution} secondaryClassName='md:hidden'>
             <div
               className={cn('relative isolate overflow-hidden flex w-full aspect-4/3 max-h-[36rem] justify-center items-center bg-gradient-to-b border-0 rounded-md',
                 getTypeStyle(types[0]).gradient)}
@@ -69,41 +91,32 @@ export function PokemonDetails () {
               <PokemonArtBackdrop types={types} size='details' />
               <img
                 src={pokemon?.sprites.other.home.frontDefault ?? pokemon?.sprites.other.officialArtwork?.frontDefault}
-                className='h-4/5 w-4/5 object-contain drop-shadow-lg'
+                // On larger screens the art moves up and shrinks to stay clear of the evolution panel.
+                className='h-4/5 w-4/5 object-contain drop-shadow-lg md:h-[62%] md:-translate-y-[14%]'
                 alt={pokemon?.name}
               />
+              {pokemon && (
+                <div className='dark absolute bottom-3 right-3 hidden max-w-[calc(100%-1.5rem)] rounded-xl bg-black/45 p-3 backdrop-blur-sm text-foreground shadow-xl ring-1 ring-white/10 md:block'>
+                  {evolution}
+                </div>
+              )}
             </div>
           </PokedexFrame>
         </div>
 
-        <Separator className='my-4' />
         {pokemon && (
-          <div className='flex w-full'>
-            <Accordion
-              type='multiple'
-              className='w-full'
-              defaultValue={['about', 'stats', 'evolution']}
-            >
-              <AccordionItem value='about'>
-                <AccordionTrigger>About</AccordionTrigger>
-                <AccordionContent>
-                  <PokemonAbout pokemon={pokemon} species={species} />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value='stats'>
-                <AccordionTrigger>Base stats</AccordionTrigger>
-                <AccordionContent>
-                  <PokemonStats stats={pokemon.stats} type={types[0]} />
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value='evolution'>
-                <AccordionTrigger>Evolution</AccordionTrigger>
-                <AccordionContent>
-                  <PokemonEvolutionChain url={species?.evolutionChain.url} currentName={species?.name} />
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </div>
+          <Tabs defaultValue='about' className='w-full px-4'>
+            <TabsList>
+              <TabsTrigger value='about'>About</TabsTrigger>
+              <TabsTrigger value='stats'>Base stats</TabsTrigger>
+            </TabsList>
+            <TabsContent value='about'>
+              <PokemonAbout pokemon={pokemon} species={species} />
+            </TabsContent>
+            <TabsContent value='stats'>
+              <PokemonStats stats={pokemon.stats} />
+            </TabsContent>
+          </Tabs>
         )}
       </div>
       {(isLoading) && (

@@ -67,8 +67,11 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
   async function run (action: () => Promise<void>) {
     if (!emulator.current) return
 
+    // Started right away, inside the click, so the browser allows the game's sound.
+    const started = emulator.current.start()
     setIsWorking(true)
     try {
+      await started
       await action()
     } catch (error) {
       toast.error(getProblem(error)?.detail ?? (error instanceof Error ? error.message : 'Something went wrong.'))

@@ -24,11 +24,12 @@ export const router = createBrowserRouter([
       { path: '/play', element: <Play /> }
     ]
   },
+  // The sign-in page has its own full-screen layout.
+  { path: '/auth/sign-in', element: <SignIn /> },
   {
     path: '/auth',
     element: <AuthLayout />,
     children: [
-      { path: 'sign-in', element: <SignIn /> },
       { path: 'sign-up', element: <SignUp /> },
       { path: 'callback', element: <AuthCallback /> }
     ]

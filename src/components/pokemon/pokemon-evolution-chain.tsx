@@ -76,12 +76,12 @@ export function PokemonEvolutionChain ({ url, currentName }: PokemonEvolutionCha
                 to={`/details/${name}`}
                 className={cn(
                   // sized so a three-stage line fits one row on a 375px phone
-                  'flex w-20 flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 transition-colors hover:bg-muted sm:w-24 sm:p-2',
+                  'flex w-[4.5rem] flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 transition-colors hover:bg-muted sm:w-28 sm:p-2',
                   name === currentName && 'bg-muted ring-1 ring-border'
                 )}
               >
                 <img src={homeSprite(id)} alt={name} loading='lazy' className='size-16 object-contain drop-shadow sm:size-20' />
-                <span className='max-w-full truncate text-xs font-semibold sm:text-sm'>{camelCase(name)}</span>
+                <span className='max-w-full truncate text-[0.65rem] font-semibold sm:text-sm'>{camelCase(name)}</span>
               </NavLink>
             ))}
           </div>
