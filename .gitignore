@@ -28,3 +28,9 @@ dist-ssr
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Game files stay on the player's device: never commit ROMs or saves.
+*.gba
+*.sav
+*.srm
+*.state

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GBA emulator</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    #game { width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <script>
+    // Runs EmulatorJS in its own page so its globals and lifecycle never touch the React app.
+    // The app (same origin only) sends the ROM bytes with postMessage; the ROM never leaves
+    // the player's device.
+    const EMULATORJS_DATA = 'https://cdn.emulatorjs.org/4.2.3/data/'
+
+    function notify (message) {
+      window.parent.postMessage({ source: 'pokehub-emulator', ...message }, window.location.origin)
+    }
+
+    window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin || event.data?.type !== 'load' || window.EJS_gameUrl) return
+
+      const { rom, gameName } = event.data
+      const romUrl = URL.createObjectURL(new Blob([rom], { type: 'application/octet-stream' }))
+
+      window.EJS_player = '#game'
+      window.EJS_core = 'gba'
+      window.EJS_pathtodata = EMULATORJS_DATA
+      window.EJS_gameUrl = romUrl
+      // A stable name keeps the in-game save (and save states) tied to this ROM across visits.
+      window.EJS_gameName = gameName
+      // No autostart: browsers (Safari above all) only allow sound after a click or tap, and
+      // starting the game without one is refused. EmulatorJS's own Start button provides it.
+      window.EJS_startOnLoaded = false
+      // Set explicitly: EmulatorJS otherwise looks for the system language (en-GB, pt-BR...)
+      // and some of those files don't exist on its CDN.
+      window.EJS_language = 'en-US'
+      window.EJS_color = '#ef4444'
+      window.EJS_backgroundColor = '#000000'
+      window.EJS_ready = () => notify({ type: 'loaded' })
+      window.EJS_onGameStart = () => notify({ type: 'started' })
+
+      const loader = document.createElement('script')
+      loader.src = `${EMULATORJS_DATA}loader.js`
+      loader.onerror = () => notify({ type: 'error', message: 'Could not load the emulator. Check your connection.' })
+      document.body.append(loader)
+    })
+
+    notify({ type: 'ready' })
+  </script>
+</body>
+</html>
