@@ -21,6 +21,26 @@
       window.parent.postMessage({ source: 'pokehub-emulator', ...message }, window.location.origin)
     }
 
+    // An in-game save only changes the emulator's memory. EmulatorJS copies it to browser
+    // storage (IndexedDB, /data/saves) every 5 minutes by default, so leaving the page sooner
+    // lost it. Copy it often, and whenever the page is hidden or closed. The app also calls
+    // this before removing the emulator when the player leaves the Jogar page.
+    const SAVE_FLUSH_INTERVAL = 15_000
+
+    window.flushSave = function flushSave () {
+      try {
+        window.EJS_emulator?.gameManager?.saveSaveFiles()
+      } catch {
+        // The game hasn't started yet: nothing to save.
+      }
+    }
+
+    setInterval(window.flushSave, SAVE_FLUSH_INTERVAL)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') window.flushSave()
+    })
+    window.addEventListener('pagehide', window.flushSave)
+
     // The app asks for the game's save to sync it to PokeHub. getSaveFile() flushes the
     // in-memory save first, so it matches what the game last wrote.
     window.addEventListener('message', (event) => {
@@ -40,6 +60,36 @@
         notify({ type: 'save', requestId, bytes })
       } catch (error) {
         notify({ type: 'save', requestId, error: 'Start the game before syncing.' })
+      }
+    })
+
+    // The app restores a save backed up on PokeHub. Same steps as EmulatorJS's own "Load save
+    // file" button: replace the save file, have the core read it, then restart the game so it
+    // boots from the restored save (the running game still holds the old one in memory).
+    window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin || event.data?.type !== 'restoreSave') return
+
+      const { requestId, bytes } = event.data
+      const gameManager = window.EJS_emulator?.gameManager
+
+      try {
+        const path = gameManager.getSaveFilePath()
+
+        let folder = ''
+        for (const part of path.split('/').slice(0, -1).filter(Boolean)) {
+          folder += `/${part}`
+          if (!gameManager.FS.analyzePath(folder).exists) gameManager.FS.mkdir(folder)
+        }
+
+        if (gameManager.FS.analyzePath(path).exists) gameManager.FS.unlink(path)
+        gameManager.FS.writeFile(path, new Uint8Array(bytes))
+        gameManager.loadSaveFiles()
+        // Writing the file already persists it to browser storage (IDBFS autoPersist).
+        gameManager.restart()
+
+        notify({ type: 'restored', requestId })
+      } catch {
+        notify({ type: 'restored', requestId, error: 'Start the game before restoring a save.' })
       }
     })
 

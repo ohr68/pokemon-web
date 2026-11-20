@@ -16,13 +16,42 @@ export interface SyncProgress {
   total: number
 }
 
+export interface LeftGamePokemon {
+  id: string
+  speciesId: number
+  speciesName: string
+  nickname: string | null
+  level: number
+  isShiny: boolean
+}
+
+export interface SaveBackup {
+  uploadedOnUtc: string
+  // False when this exact save was already backed up.
+  isNew: boolean
+}
+
 export interface SyncResult {
+  // The save file itself, kept on PokeHub so it survives the browser losing it.
+  backup: SaveBackup
   // Pokémon found in the party and boxes.
   found: number
   added: number
   alreadySynced: number
   // Eggs and corrupted entries, plus species PokeHub couldn't match.
   skipped: number
+  // Pokémon synced before that are no longer in the game; removed only after confirmation.
+  leftGame: LeftGamePokemon[]
+  // Every catch key in the game now, to confirm the removal with.
+  presentCatchKeys: string[]
+}
+
+interface LeftGameResponse {
+  id: string
+  speciesId: number
+  nickname: string | null
+  level: number
+  isShiny: boolean
 }
 
 // Sends at most this many catches at once.
@@ -38,6 +67,9 @@ export async function syncFireRedSave (
   onProgress: (progress: SyncProgress) => void
 ): Promise<SyncResult> {
   const save = readGen3Save(saveFile)
+
+  // Read first, so only a real FireRed save gets backed up.
+  const backup = await backUpSave(saveFile)
 
   const [{ data: gen3 }, { data: before }] = await Promise.all([
     pokehubApi.get<Gen3Data>('pokedex/species/gen3'),
@@ -75,12 +107,70 @@ export async function syncFireRedSave (
     onProgress({ done, total: catches.length })
   }
 
+  // Mirror: a dry run lists Pokémon PokeHub still has in the FireRed save that are no longer
+  // in the game (released or traded away there). Nothing is removed until confirmed.
+  const presentCatchKeys = catches.map((c) => c.catchKey)
+  const leftGame = presentCatchKeys.length === 0
+    ? []
+    : (await fireRedApi.post<LeftGameResponse[]>('game/save/reconcile', { presentCatchKeys, dryRun: true })).data
+
+  const nameById = new Map(gen3.species.map((s) => [s.speciesId, s.name]))
+
   return {
+    backup,
     found: save.pokemon.length,
     added,
     alreadySynced: catches.length - added,
-    skipped: save.skipped + (save.pokemon.length - catches.length)
+    skipped: save.skipped + (save.pokemon.length - catches.length),
+    leftGame: leftGame.map((p) => ({ ...p, speciesName: nameById.get(p.speciesId) ?? `#${p.speciesId}` })),
+    presentCatchKeys
   }
+}
+
+/**
+ * Stores the save file, byte for byte, as a backup on PokeHub.
+ */
+export async function backUpSave (saveFile: ArrayBuffer): Promise<SaveBackup> {
+  const form = new FormData()
+  form.append('file', new Blob([saveFile], { type: 'application/octet-stream' }), 'firered.sav')
+
+  const { data } = await fireRedApi.post<SaveBackup>('game/save/files', form)
+
+  return data
+}
+
+export interface SaveFileBackup {
+  id: string
+  sizeBytes: number
+  sha256: string
+  uploadedOnUtc: string
+}
+
+/**
+ * The player's save file backups on PokeHub, newest first.
+ */
+export async function listBackups (): Promise<SaveFileBackup[]> {
+  const { data } = await fireRedApi.get<SaveFileBackup[]>('game/save/files')
+
+  return data
+}
+
+/**
+ * A backup's bytes, exactly as they were uploaded.
+ */
+export async function downloadBackup (id: string): Promise<ArrayBuffer> {
+  const { data } = await fireRedApi.get<ArrayBuffer>(`game/save/files/${id}/content`, { responseType: 'arraybuffer' })
+
+  return data
+}
+
+/**
+ * Removes from PokeHub the Pokémon that left the game, after the player confirmed the dry run.
+ */
+export async function removeLeftGame (presentCatchKeys: string[]): Promise<number> {
+  const { data } = await fireRedApi.post<LeftGameResponse[]>('game/save/reconcile', { presentCatchKeys, dryRun: false })
+
+  return data.length
 }
 
 // Box Pokémon only store experience: the level is the highest one whose threshold it reached.

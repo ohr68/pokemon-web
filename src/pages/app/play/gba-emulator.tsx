@@ -4,6 +4,8 @@ import { Spinner } from '@/components/ui/spinner.tsx'
 export interface GbaEmulatorHandle {
   // The game's current save file, as the game last wrote it.
   getSave: () => Promise<ArrayBuffer>
+  // Replaces the game's save and restarts the game from it.
+  restoreSave: (bytes: ArrayBuffer) => Promise<void>
 }
 
 export interface GbaEmulatorProps {
@@ -15,7 +17,7 @@ export interface GbaEmulatorProps {
 
 interface EmulatorMessage {
   source: 'pokehub-emulator'
-  type: 'ready' | 'loaded' | 'started' | 'error' | 'save'
+  type: 'ready' | 'loaded' | 'started' | 'error' | 'save' | 'restored'
   message?: string
   requestId?: string
   bytes?: ArrayBuffer
@@ -36,27 +38,37 @@ export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
     frame.current?.contentWindow?.postMessage({ type: 'load', rom: rom.slice(0), gameName }, window.location.origin)
   }
 
-  // Asks the emulator page for its save and waits for the matching answer.
-  useImperativeHandle(ref, () => ({
-    getSave: () => new Promise<ArrayBuffer>((resolve, reject) => {
+  // Sends a request to the emulator page and waits for the answer with the same id.
+  const ask = (request: Record<string, unknown>, answerType: EmulatorMessage['type']) =>
+    new Promise<EmulatorMessage>((resolve, reject) => {
       const requestId = crypto.randomUUID()
 
       const onAnswer = (event: MessageEvent<EmulatorMessage>) => {
         if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
-        if (event.data?.type !== 'save' || event.data.requestId !== requestId) return
+        if (event.data?.type !== answerType || event.data.requestId !== requestId) return
 
         window.removeEventListener('message', onAnswer)
 
-        if (event.data.bytes) {
-          resolve(event.data.bytes)
+        if (event.data.error) {
+          reject(new Error(event.data.error))
         } else {
-          reject(new Error(event.data.error ?? 'Could not read the save.'))
+          resolve(event.data)
         }
       }
 
       window.addEventListener('message', onAnswer)
-      frame.current?.contentWindow?.postMessage({ type: 'getSave', requestId }, window.location.origin)
+      frame.current?.contentWindow?.postMessage({ ...request, requestId }, window.location.origin)
     })
+
+  useImperativeHandle(ref, () => ({
+    getSave: async () => {
+      const answer = await ask({ type: 'getSave' }, 'save')
+      if (!answer.bytes) throw new Error('Could not read the save.')
+      return answer.bytes
+    },
+    restoreSave: async (bytes) => {
+      await ask({ type: 'restoreSave', bytes }, 'restored')
+    }
   }), [])
 
   useEffect(() => {
@@ -78,7 +90,15 @@ export function GbaEmulator ({ rom, gameName, ref }: GbaEmulatorProps) {
     }
 
     window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
+
+    // The emulator page is same-origin, so its save can be flushed directly and synchronously
+    // before React removes the iframe (leaving the page, changing ROM).
+    const emulatorWindow = frame.current?.contentWindow as (Window & { flushSave?: () => void }) | null | undefined
+
+    return () => {
+      window.removeEventListener('message', onMessage)
+      emulatorWindow?.flushSave?.()
+    }
   }, [rom, gameName])
 
   return (
