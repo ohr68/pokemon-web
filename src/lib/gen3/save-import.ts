@@ -8,6 +8,13 @@ import { decodeText } from './text.ts'
 // FireRed/LeafGreen use 128 KB flash.
 export const FRLG_SAVE_SIZE = 0x20000
 
+// A 3DS Virtual Console save (the AGB_FIRM NAND save, as GodMode9's agbsave.bin) puts a
+// 512-byte header before the raw save: magic ".SAV", a CMAC signed with the console's own
+// keys, then where the save starts (0x50) and how big it is (0x54).
+const VC_MAGIC = '.SAV'
+const VC_SAVE_START_OFFSET = 0x50
+const VC_SAVE_SIZE_OFFSET = 0x54
+
 // Section 0 records which game wrote the save: 1 for FireRed/LeafGreen, 0 for Ruby/Sapphire,
 // a random key for Emerald.
 const GAME_CODE_OFFSET = 0xAC
@@ -34,6 +41,12 @@ export interface PreparedSave {
  */
 export function prepareImportedSave (file: ArrayBuffer): PreparedSave {
   const notes: string[] = []
+
+  const unwrapped = unwrapVirtualConsole(file)
+  if (unwrapped) {
+    file = unwrapped
+    notes.push('Era um save do Virtual Console do 3DS: o cabeçalho do console foi removido.')
+  }
 
   if (file.byteLength < FRLG_SAVE_SIZE) {
     throw new Gen3SaveError(
@@ -70,6 +83,24 @@ export function prepareImportedSave (file: ArrayBuffer): PreparedSave {
     },
     notes
   }
+}
+
+/** The raw save inside a 3DS Virtual Console save, or null when the file has no such header. */
+function unwrapVirtualConsole (file: ArrayBuffer): ArrayBuffer | null {
+  if (file.byteLength < 0x200) return null
+
+  const magic = String.fromCharCode(...new Uint8Array(file, 0, 4))
+  if (magic !== VC_MAGIC) return null
+
+  const view = new DataView(file)
+  const start = view.getUint32(VC_SAVE_START_OFFSET, true)
+  const size = view.getUint32(VC_SAVE_SIZE_OFFSET, true)
+
+  if (start < 0x200 || start + size > file.byteLength) {
+    throw new Gen3SaveError('Esse arquivo parece um save do 3DS, mas está incompleto.')
+  }
+
+  return file.slice(start, start + size)
 }
 
 /** Offers bytes to the player as a file download. */

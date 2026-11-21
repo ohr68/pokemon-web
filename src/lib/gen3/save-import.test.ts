@@ -40,6 +40,22 @@ describe('prepareImportedSave', () => {
     expect(prepared.notes).toHaveLength(1)
   })
 
+  it('takes the raw save out of a 3DS Virtual Console save', () => {
+    const raw = new Uint8Array(save(1))
+    const vc = new Uint8Array(0x200 + raw.length).fill(0xFF)
+    const view = new DataView(vc.buffer)
+    vc.set([0x2E, 0x53, 0x41, 0x56], 0) // ".SAV"
+    view.setUint32(0x50, 0x200, true)
+    view.setUint32(0x54, raw.length, true)
+    vc.set(raw, 0x200)
+
+    const prepared = prepareImportedSave(vc.buffer)
+
+    expect(new Uint8Array(prepared.bytes)).toEqual(raw)
+    expect(prepared.summary.playerName).toBe('RED')
+    expect(prepared.notes[0]).toMatch(/Virtual Console/)
+  })
+
   it('refuses saves from Ruby, Sapphire or Emerald', () => {
     expect(() => prepareImportedSave(save(0))).toThrow(/Ruby, Sapphire ou Emerald/)
   })
