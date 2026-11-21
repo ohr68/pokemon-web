@@ -9,7 +9,7 @@ import { pokehubApi } from '@/lib/pokehub-api.ts'
 import { catchKeyFor, levelFromExperience, nicknameFor, type Gen3Data, type Gen3Species } from './firered-sync.ts'
 import { encodePk3, PALLET_TOWN, personalityFor, randomIvs, type Pk3Move } from './pk3.ts'
 import { BOX_POKEMON_SIZE, Gen3SaveError, readGen3Save, type Gen3Pokemon, type Gen3Save } from './save-reader.ts'
-import { Gen3SaveWriter } from './save-writer.ts'
+import { boxPosition, Gen3SaveWriter } from './save-writer.ts'
 
 export interface AwaitingDelivery {
   id: string
@@ -26,9 +26,15 @@ export interface AwaitingDelivery {
   gameData: string | null
 }
 
+// Where it landed, as the game's PC shows it.
+export interface DeliveredPokemon extends AwaitingDelivery {
+  box: number
+  slot: number
+}
+
 export interface DeliveryResult {
   save: ArrayBuffer
-  delivered: AwaitingDelivery[]
+  delivered: DeliveredPokemon[]
   // Species FireRed doesn't have (after #386), or no free PC slot left.
   notDelivered: Array<{ pokemon: AwaitingDelivery, reason: string }>
 }
@@ -61,7 +67,7 @@ export async function deliverToFireRed (saveFile: ArrayBuffer): Promise<Delivery
   const speciesById = new Map(gen3.species.map((s) => [s.speciesId, s]))
   const ppByMove = new Map(gen3.moves.map((m) => [m.id, m.pp]))
 
-  const delivered: Array<{ pokemon: AwaitingDelivery, catchKey: string }> = []
+  const delivered: Array<{ pokemon: AwaitingDelivery, catchKey: string, slot: number }> = []
   const notDelivered: DeliveryResult['notDelivered'] = []
 
   for (const pokemon of waiting) {
@@ -84,6 +90,7 @@ export async function deliverToFireRed (saveFile: ArrayBuffer): Promise<Delivery
     writer.setSlot(slot, bytes)
     delivered.push({
       pokemon,
+      slot,
       catchKey: catchKeyFor({ personality: view.getUint32(0, true), originalTrainerId: view.getUint32(4, true) })
     })
   }
@@ -94,7 +101,11 @@ export async function deliverToFireRed (saveFile: ArrayBuffer): Promise<Delivery
     })
   }
 
-  return { save: writer.toArrayBuffer(), delivered: delivered.map((d) => d.pokemon), notDelivered }
+  return {
+    save: writer.toArrayBuffer(),
+    delivered: delivered.map((d) => ({ ...d.pokemon, ...boxPosition(d.slot) })),
+    notDelivered
+  }
 }
 
 /**

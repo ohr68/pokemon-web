@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { encodePk3 } from './pk3.ts'
+import { deliverToFireRed, type AwaitingDelivery } from './firered-transfer.ts'
+import { readGen3Save } from './save-reader.ts'
+import { Gen3SaveWriter } from './save-writer.ts'
+import { encodeText } from './text.ts'
+
+const api = vi.hoisted(() => ({ fireGet: vi.fn(), firePost: vi.fn(), hubGet: vi.fn() }))
+
+vi.mock('@/lib/firered-auth.ts', () => ({ fireRedApi: { get: api.fireGet, post: api.firePost } }))
+vi.mock('@/lib/pokehub-api.ts', () => ({ pokehubApi: { get: api.hubGet } }))
+
+const TRAINER_ID = ((54321 << 16) | 12345) >>> 0
+
+function emptySave (): ArrayBuffer {
+  const file = new Uint8Array(0x20000)
+  const view = new DataView(file.buffer)
+
+  for (let id = 0; id < 14; id++) {
+    const offset = id * 0x1000
+    view.setUint16(offset + 0xFF4, id, true)
+    view.setUint32(offset + 0xFF8, 0x08012025, true)
+    view.setUint32(offset + 0xFFC, 1, true)
+  }
+
+  file.set(encodeText('RED', 8), 0)
+  view.setUint32(0x0A, TRAINER_ID, true)
+
+  return file.buffer
+}
+
+function saveWithFirstSlotTaken () {
+  const writer = new Gen3SaveWriter(emptySave())
+  writer.setSlot(0, encodePk3({
+    personality: 1234,
+    originalTrainerId: TRAINER_ID,
+    originalTrainerName: 'RED',
+    originalTrainerIsFemale: false,
+    nickname: 'PIDGEY',
+    gen3Species: 16,
+    experience: 135,
+    friendship: 70,
+    moves: [{ id: 33, pp: 35 }],
+    ivs: [1, 2, 3, 4, 5, 6],
+    metLevel: 5,
+    metLocation: 0x58
+  }))
+
+  return writer.toArrayBuffer()
+}
+
+const waiting = (id: string, speciesId: number, nickname: string | null): AwaitingDelivery => ({
+  id,
+  speciesId,
+  speciesName: speciesId === 7 ? 'squirtle' : 'mew',
+  nickname,
+  level: 5,
+  isShiny: false,
+  isOriginalTrainer: true,
+  originalTrainerId: 'trainer',
+  originalTrainerName: 'RED',
+  gameDataFormat: null,
+  gameData: null
+})
+
+describe('deliverToFireRed', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.firePost.mockResolvedValue({ data: null })
+    api.hubGet.mockResolvedValue({
+      data: {
+        species: [{ speciesId: 7, gen3Index: 7, name: 'squirtle', growthRate: 'medium-slow', levelUpMoves: [] }],
+        moves: [],
+        growthRates: { 'medium-slow': [0, 9, 57, 96, 135] }
+      }
+    })
+  })
+
+  it('reports the box and slot each Pokémon landed in', async () => {
+    api.fireGet.mockResolvedValue({ data: [waiting('a', 7, 'SHELLY'), waiting('b', 7, null), waiting('c', 151, null)] })
+
+    const result = await deliverToFireRed(saveWithFirstSlotTaken())
+
+    expect(result.delivered.map(({ id, box, slot }) => ({ id, box, slot }))).toEqual([
+      { id: 'a', box: 1, slot: 2 },
+      { id: 'b', box: 1, slot: 3 }
+    ])
+    expect(result.notDelivered.map((n) => n.pokemon.id)).toEqual(['c'])
+
+    const inSave = readGen3Save(result.save).pokemon.filter((p) => p.location === 'box').map((p) => p.boxSlot)
+    expect(inSave).toEqual([0, 1, 2])
+  })
+})

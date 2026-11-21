@@ -202,7 +202,7 @@ function GamePage ({ game }: { game: GameDetails }) {
           </footer>
         </section>
 
-        {rom?.info.isFireRed && <FireRedSync emulator={emulator} />}
+        {rom?.info.isFireRed && <FireRedSync emulator={emulator} isRunning={isRunning} />}
 
         {game.screenshotUrls.length > 0 && (
           <div className='flex gap-3 overflow-x-auto pb-1'>

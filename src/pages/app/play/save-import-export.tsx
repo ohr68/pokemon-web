@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button.tsx'
 import { backUpSave } from '@/lib/gen3/firered-sync.ts'
 import { downloadFile, prepareImportedSave, type PreparedSave } from '@/lib/gen3/save-import.ts'
+import { holdSave } from '@/lib/gen3/save-lock.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
@@ -45,6 +46,7 @@ export function SaveImportExport ({ emulator }: SaveImportExportProps) {
 
     // Started inside the click, so the browser allows the game's sound.
     const started = loadIntoGame ? emulator.current?.start() : undefined
+    const release = holdSave()
     setIsWorking(true)
 
     try {
@@ -64,6 +66,7 @@ export function SaveImportExport ({ emulator }: SaveImportExportProps) {
     } catch (error) {
       toast.error(getProblem(error)?.detail ?? (error instanceof Error ? error.message : 'Não foi possível importar.'))
     } finally {
+      release()
       setIsWorking(false)
       await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey })
     }

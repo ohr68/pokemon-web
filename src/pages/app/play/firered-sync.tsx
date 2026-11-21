@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Link2, RefreshCw } from 'lucide-react'
@@ -8,19 +8,22 @@ import { Button } from '@/components/ui/button.tsx'
 import { fireRedUserManager, getFireRedUser } from '@/lib/firered-auth.ts'
 import { removeLeftGame, syncFireRedSave, type SyncProgress, type SyncResult } from '@/lib/gen3/firered-sync.ts'
 import { PokemonMini } from '@/components/pokemon/pokemon-mini.tsx'
+import { holdSave } from '@/lib/gen3/save-lock.ts'
 import { Gen3SaveError } from '@/lib/gen3/save-reader.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { SaveBackups, saveBackupsQueryKey } from './save-backups.tsx'
 import { FireRedTransfer } from './firered-transfer.tsx'
+import { AutoSync } from './auto-sync.tsx'
 import { SaveImportExport } from './save-import-export.tsx'
 
 export interface FireRedSyncProps {
   emulator: RefObject<GbaEmulatorHandle | null>
+  isRunning: boolean
 }
 
 // Brings the Pokémon from the FireRed save into PokeHub, as the FireRed game.
-export function FireRedSync ({ emulator }: FireRedSyncProps) {
+export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
   const [user, setUser] = useState<User | null>(null)
   const [progress, setProgress] = useState<SyncProgress | null>(null)
   const [result, setResult] = useState<SyncResult | null>(null)
@@ -49,6 +52,7 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
 
     // Started right away, inside the click, so the browser allows the game's sound.
     const started = emulator.current.start()
+    const release = holdSave()
 
     setResult(null)
     setProgress({ done: 0, total: 0 })
@@ -64,9 +68,22 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
         : 'A sincronização falhou.'
       toast.error(message)
     } finally {
+      release()
       setProgress(null)
     }
   }
+
+  // Same sync, from the timer: nothing is removed without the player confirming it here.
+  const syncInBackground = useCallback(async (save: ArrayBuffer) => {
+    setProgress({ done: 0, total: 0 })
+
+    try {
+      setResult(await syncFireRedSave(save, setProgress))
+      await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey })
+    } finally {
+      setProgress(null)
+    }
+  }, [queryClient])
 
   async function handleRemove () {
     if (!result) return
@@ -107,6 +124,8 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
             </Button>
             )}
       </div>
+
+      {user && <AutoSync key={user.profile.sub} emulator={emulator} userId={user.profile.sub} isRunning={isRunning} onSync={syncInBackground} />}
 
       {result && (
         <p className='text-sm text-muted-foreground'>
