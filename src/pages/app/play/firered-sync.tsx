@@ -116,6 +116,7 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
 
       {result && (
         <p className='text-sm'>
+          <strong>{result.badges}</strong>/8 insígnias.{' '}
           <strong>{result.found}</strong> Pokémon encontrados: <strong>{result.added}</strong> novos no PokeHub,{' '}
           {result.alreadySynced} já estavam lá{result.skipped > 0 ? `, ${result.skipped} ignorados (ovos ou ilegíveis)` : ''}.{' '}
           <Link to='/my-pokemon' className='underline underline-offset-4'>Ver em Meus Pokémons</Link>

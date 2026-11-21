@@ -1,6 +1,6 @@
 import { pokehubApi } from '@/lib/pokehub-api.ts'
 
-export type XpReason = 'chose_starter' | 'caught_pokemon' | 'caught_shiny' | 'new_species' | 'traded' | 'evolved'
+export type XpReason = 'chose_starter' | 'caught_pokemon' | 'caught_shiny' | 'new_species' | 'traded' | 'evolved' | 'earned_badge'
 
 export interface XpEntry {
   reason: XpReason
@@ -25,7 +25,19 @@ export interface TrainerStats {
   speciesDiscovered: number
   trades: number
   evolutions: number
+  badges: number
   trophies: number
+}
+
+export interface GameBadges {
+  gameId: string
+  gameName: string
+  totalBadges: number
+  badges: Array<{ code: string, name: string, earnedOnUtc: string }>
+}
+
+export async function fetchMyBadges (): Promise<GameBadges[]> {
+  return (await pokehubApi.get<GameBadges[]>('progression/me/badges')).data
 }
 
 export type TrophyTier = 'bronze' | 'silver' | 'gold'

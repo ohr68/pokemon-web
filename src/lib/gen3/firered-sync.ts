@@ -1,6 +1,7 @@
 import { fireRedApi } from '@/lib/firered-auth.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
 import { readGen3Save, type Gen3Pokemon } from './save-reader.ts'
+import { KANTO_BADGES } from './kanto-badges.ts'
 
 export interface Gen3Species {
   gen3Index: number
@@ -44,6 +45,8 @@ export interface SaveBackup {
 export interface SyncResult {
   // The save file itself, kept on PokeHub so it survives the browser losing it.
   backup: SaveBackup
+  // Gym badges earned in the game.
+  badges: number
   // Pokémon found in the party and boxes.
   found: number
   added: number
@@ -80,6 +83,10 @@ export async function syncFireRedSave (
 
   // Read first, so only a real FireRed save gets backed up.
   const backup = await backUpSave(saveFile)
+
+  // Every badge earned so far; PokeHub records the new ones on the trainer's page.
+  const earnedBadges = KANTO_BADGES.filter((_, i) => save.badges[i])
+  await fireRedApi.put('game/save/badges', { totalBadges: KANTO_BADGES.length, badges: earnedBadges })
 
   const [{ data: gen3 }, { data: before }] = await Promise.all([
     pokehubApi.get<Gen3Data>('pokedex/species/gen3'),
@@ -128,6 +135,7 @@ export async function syncFireRedSave (
 
   return {
     backup,
+    badges: earnedBadges.length,
     found: save.pokemon.length,
     added,
     alreadySynced: catches.length - added,

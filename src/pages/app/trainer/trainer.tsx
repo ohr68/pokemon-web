@@ -6,6 +6,7 @@ import { useTrainerLevel } from '@/hooks/use-trainer-level.ts'
 import { TrainerLevelCard } from './trainer-level.tsx'
 import { TrainerStatsGrid } from './trainer-stats.tsx'
 import { TrophyShelf } from './trophy-shelf.tsx'
+import { BadgeCase } from './badge-case.tsx'
 
 // The trainer's own page: level, stats and trophies (more to come: badges, coins).
 export function Trainer () {
@@ -16,7 +17,7 @@ export function Trainer () {
 
   return (
     <>
-      <Seo title='Meu treinador' description='Nível, estatísticas e troféus' name='pokemon.app' type='user' />
+      <Seo title='Meu treinador' description='Nível, estatísticas, insígnias e troféus' name='pokemon.app' type='user' />
 
       <div className='mx-auto flex w-full max-w-6xl flex-col gap-6'>
         <h1 className='text-3xl font-bold tracking-tight'>{trainer.data?.name ?? 'Meu treinador'}</h1>
@@ -24,6 +25,8 @@ export function Trainer () {
         <TrainerLevelCard />
 
         {level.data && <TrainerStatsGrid stats={level.data.stats} />}
+
+        <BadgeCase />
 
         <TrophyShelf />
       </div>

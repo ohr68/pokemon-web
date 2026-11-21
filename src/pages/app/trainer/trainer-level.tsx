@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Egg, Sparkle, Sparkles, Star, TrendingUp } from 'lucide-react'
+import { ArrowLeftRight, Award, Egg, Sparkle, Sparkles, Star, TrendingUp } from 'lucide-react'
 import type { XpReason } from '@/api/pokehub/progression.ts'
 import { useTrainerLevel } from '@/hooks/use-trainer-level.ts'
 
@@ -8,7 +8,8 @@ const REASONS: Record<XpReason, { label: string, icon: typeof Star }> = {
   caught_shiny: { label: 'Capturou um shiny', icon: Sparkles },
   new_species: { label: 'Nova espécie na Pokédex', icon: Sparkle },
   traded: { label: 'Fez uma troca', icon: ArrowLeftRight },
-  evolved: { label: 'Um Pokémon evoluiu', icon: TrendingUp }
+  evolved: { label: 'Um Pokémon evoluiu', icon: TrendingUp },
+  earned_badge: { label: 'Conquistou uma insígnia', icon: Award }
 }
 
 // The trainer's level, the way to the next one, and the latest XP earned.

@@ -61,7 +61,7 @@ function encodePokemon (p: TestPokemon, size: 80 | 100): Uint8Array {
   return bytes
 }
 
-function buildSave (options: { trainerId: number, party: TestPokemon[], box: TestPokemon[], saveIndex: number }): ArrayBuffer {
+function buildSave (options: { trainerId: number, party: TestPokemon[], box: TestPokemon[], saveIndex: number, badges?: number[] }): ArrayBuffer {
   const file = new Uint8Array(0x20000)
   const view = new DataView(file.buffer)
 
@@ -77,6 +77,12 @@ function buildSave (options: { trainerId: number, party: TestPokemon[], box: Tes
   }
 
   view.setUint32(sectionOffset(0) + 0x0A, options.trainerId, true)
+
+  // Badge flags 0x820+: byte 0xEE0 + 0x104 of the first save block, which is in section 2.
+  for (const badge of options.badges ?? []) {
+    const offset = 0xEE0 + 0x104
+    file[sectionOffset(1 + Math.floor(offset / 3968)) + (offset % 3968)] |= 1 << badge
+  }
 
   const team = sectionOffset(1)
   view.setUint32(team + 0x34, options.party.length, true)
@@ -133,6 +139,12 @@ describe('readGen3Save', () => {
 
     expect(result.pokemon).toEqual([])
     expect(result.skipped).toBe(2)
+  })
+
+  it('reads which badges were earned', () => {
+    const save = buildSave({ trainerId, saveIndex: 3, party: [], box: [], badges: [0, 1, 7] })
+
+    expect(readGen3Save(save).badges).toEqual([true, true, false, false, false, false, false, true])
   })
 
   it('refuses a file without a valid save', () => {

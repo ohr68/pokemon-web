@@ -16,28 +16,28 @@ export function Header () {
 
         <Separator orientation='vertical' className='h-6' />
 
-        {/* on phones only the icons show; the labels stay for screen readers */}
+        {/* below large screens only the icons show; the labels stay for screen readers */}
         <nav className='flex items-center space-x-4 lg:space-x-6'>
           <NavLink to='/'>
-            <Home className='h-5 w-5 sm:h-4 sm:w-4' />
-            <span className='sr-only sm:not-sr-only'>Início</span>
+            <Home className='h-5 w-5 lg:h-4 lg:w-4' />
+            <span className='sr-only lg:not-sr-only'>Início</span>
           </NavLink>
           <NavLink to='/my-pokemon'>
-            <List className='h-5 w-5 sm:h-4 sm:w-4' />
-            <span className='sr-only sm:not-sr-only'>Meus Pokémons</span>
+            <List className='h-5 w-5 lg:h-4 lg:w-4' />
+            <span className='sr-only lg:not-sr-only'>Meus Pokémons</span>
           </NavLink>
           <NavLink to='/trades'>
-            <ArrowLeftRight className='h-5 w-5 sm:h-4 sm:w-4' />
-            <span className='sr-only sm:not-sr-only'>Trocas</span>
+            <ArrowLeftRight className='h-5 w-5 lg:h-4 lg:w-4' />
+            <span className='sr-only lg:not-sr-only'>Trocas</span>
           </NavLink>
           <NavLink to='/play'>
-            <Gamepad2 className='h-5 w-5 sm:h-4 sm:w-4' />
-            <span className='sr-only sm:not-sr-only'>Jogar</span>
+            <Gamepad2 className='h-5 w-5 lg:h-4 lg:w-4' />
+            <span className='sr-only lg:not-sr-only'>Jogar</span>
           </NavLink>
           {isAdmin && (
             <NavLink to='/admin/games'>
-              <Shield className='h-5 w-5 sm:h-4 sm:w-4' />
-              <span className='sr-only sm:not-sr-only'>Admin</span>
+              <Shield className='h-5 w-5 lg:h-4 lg:w-4' />
+              <span className='sr-only lg:not-sr-only'>Admin</span>
             </NavLink>
           )}
         </nav>

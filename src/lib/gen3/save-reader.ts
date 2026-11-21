@@ -23,6 +23,12 @@ const FOOTER_SAVE_INDEX = 0xFFC
 // Section 0: trainer info. Section 1 (FireRed/LeafGreen): party. Sections 5–13: PC boxes.
 const TRAINER_SECTION = 0
 const TEAM_SECTION = 1
+// FireRed/LeafGreen keep their event flags in the first save block (sections 1 to 4, read
+// as one), at 0xEE0; the 8 badges are flags 0x820 to 0x827, one bit each.
+const FIRST_SAVE_BLOCK_SECTION = 1
+const FLAGS_OFFSET = 0xEE0
+const FIRST_BADGE_FLAG = 0x820
+const BADGE_COUNT = 8
 export const FIRST_PC_SECTION = 5
 export const LAST_PC_SECTION = 13
 export const LAST_PC_SECTION_DATA_SIZE = 2000
@@ -75,6 +81,8 @@ export interface Gen3Save {
   // The player's name as the game stores it (8 bytes, ended with 0xFF), and gender.
   playerName: Uint8Array
   playerIsFemale: boolean
+  // FireRed/LeafGreen's 8 Kanto badges, in gym order (Boulder to Earth): earned or not.
+  badges: boolean[]
   pokemon: Gen3Pokemon[]
   // Entries that were eggs or failed their checksum, skipped.
   skipped: number
@@ -121,13 +129,22 @@ export function readGen3Save (file: ArrayBuffer): Gen3Save {
     collect(pc.subarray(start, start + BOX_POKEMON_SIZE), 'box', i)
   }
 
-  return { trainerId, playerName, playerIsFemale, pokemon, skipped }
+  return { trainerId, playerName, playerIsFemale, badges: readBadges(view, slot), pokemon, skipped }
 }
 
 export interface Slot {
   saveIndex: number
   // Section id → byte offset of that section in the file.
   sections: Map<number, number>
+}
+
+function readBadges (view: DataView, slot: Slot): boolean[] {
+  return Array.from({ length: BADGE_COUNT }, (_, i) => {
+    const flag = FIRST_BADGE_FLAG + i
+    const offset = FLAGS_OFFSET + (flag >> 3)
+    const section = slot.sections.get(FIRST_SAVE_BLOCK_SECTION + Math.floor(offset / SECTION_DATA_SIZE))!
+    return ((view.getUint8(section + (offset % SECTION_DATA_SIZE)) >> (flag & 7)) & 1) === 1
+  })
 }
 
 /**
