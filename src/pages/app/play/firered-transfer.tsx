@@ -22,7 +22,7 @@ import { camelCase, cn } from '@/lib/utils.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { saveBackupsQueryKey } from './save-backups.tsx'
 
-const deliveriesQueryKey = ['firered', 'deliveries']
+export const deliveriesQueryKey = ['firered', 'deliveries']
 
 interface BoxPokemonChoice {
   catchKey: string

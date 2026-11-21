@@ -6,14 +6,14 @@ import { toast } from 'sonner'
 import type { User } from 'oidc-client-ts'
 import { Button } from '@/components/ui/button.tsx'
 import { fireRedUserManager, getFireRedUser } from '@/lib/firered-auth.ts'
-import { removeLeftGame, syncFireRedSave, type SyncProgress, type SyncResult } from '@/lib/gen3/firered-sync.ts'
+import { redeliverLeftGame, removeLeftGame, syncFireRedSave, type SyncProgress, type SyncResult } from '@/lib/gen3/firered-sync.ts'
 import { PokemonMini } from '@/components/pokemon/pokemon-mini.tsx'
 import { holdSave } from '@/lib/gen3/save-lock.ts'
 import { Gen3SaveError } from '@/lib/gen3/save-reader.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { SaveBackups, saveBackupsQueryKey } from './save-backups.tsx'
-import { FireRedTransfer } from './firered-transfer.tsx'
+import { deliveriesQueryKey, FireRedTransfer } from './firered-transfer.tsx'
 import { AutoSync } from './auto-sync.tsx'
 import { SaveImportExport } from './save-import-export.tsx'
 
@@ -85,6 +85,24 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
     }
   }, [queryClient])
 
+  // For an older save restored here: the Pokémon goes back in line to enter the game.
+  async function handleRedeliver () {
+    if (!result) return
+
+    setIsRemoving(true)
+
+    try {
+      await redeliverLeftGame(result.leftGame.map((p) => p.id), result.presentCatchKeys)
+      toast.success('Pronto: use "Colocar no meu PC" para eles voltarem ao jogo.')
+      setResult({ ...result, leftGame: [] })
+      await queryClient.invalidateQueries({ queryKey: deliveriesQueryKey })
+    } catch (error) {
+      toast.error(getProblem(error)?.detail ?? 'Não foi possível colocá-los na fila.')
+    } finally {
+      setIsRemoving(false)
+    }
+  }
+
   async function handleRemove () {
     if (!result) return
 
@@ -147,12 +165,13 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
         <div className='flex flex-col gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3'>
           <p className='text-sm'>
             <strong>{result.leftGame.length}</strong> Pokémon sincronizados antes não estão mais no seu save do FireRed
-            (soltos ou trocados no jogo). Remover do PokeHub também?
+            (soltos, trocados no jogo, ou um save mais antigo foi restaurado). O que fazer com eles?
           </p>
           <div className='grid grid-cols-3 gap-2 sm:grid-cols-6'>
             {result.leftGame.map((p) => <PokemonMini key={p.id} {...p} />)}
           </div>
-          <div className='flex gap-2'>
+          <div className='flex flex-wrap gap-2'>
+            <Button disabled={isRemoving} onClick={handleRedeliver}>Colocar de volta no jogo</Button>
             <Button variant='destructive' disabled={isRemoving} onClick={handleRemove}>Remover do PokeHub</Button>
             <Button variant='outline' disabled={isRemoving} onClick={() => setResult({ ...result, leftGame: [] })}>Manter</Button>
           </div>

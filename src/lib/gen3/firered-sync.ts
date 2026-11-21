@@ -188,6 +188,14 @@ export async function downloadBackup (id: string): Promise<ArrayBuffer> {
 /**
  * Removes from PokeHub the Pokémon that left the game, after the player confirmed the dry run.
  */
+/**
+ * Puts Pokémon that are no longer in the save back in line to be delivered, for when an older
+ * save was restored. PokeHub refuses any that are still in the save.
+ */
+export async function redeliverLeftGame (pokemonIds: string[], presentCatchKeys: string[]): Promise<void> {
+  await fireRedApi.post('game/save/redeliveries', { pokemonIds, presentCatchKeys })
+}
+
 export async function removeLeftGame (presentCatchKeys: string[]): Promise<number> {
   const { data } = await fireRedApi.post<LeftGameResponse[]>('game/save/reconcile', { presentCatchKeys, dryRun: false })
 
