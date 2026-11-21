@@ -1,10 +1,11 @@
 import { useState, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { History } from 'lucide-react'
+import { Download, History } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button.tsx'
 import { backUpSave, downloadBackup, listBackups, type SaveFileBackup } from '@/lib/gen3/firered-sync.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
+import { downloadFile } from '@/lib/gen3/save-import.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 
@@ -54,6 +55,15 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
     }
   }
 
+  // The backup as a .sav file, to load in another emulator, a flash cart or a cartridge.
+  async function handleDownload (backup: SaveFileBackup) {
+    try {
+      downloadFile(await downloadBackup(backup.id), `Pokemon FireRed ${fileDate(backup.uploadedOnUtc)}.sav`)
+    } catch (error) {
+      toast.error(getProblem(error)?.detail ?? 'Não foi possível baixar o backup.')
+    }
+  }
+
   return (
     // Refreshed on open: a backup may have been added since (another tab, another device).
     <details
@@ -93,14 +103,20 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
         <ul className='flex flex-col divide-y'>
           {backups.data?.map((backup, index) => (
             <li key={backup.id} className='flex items-center justify-between gap-3 py-2 text-sm'>
-              <span>
+              <span className='min-w-0'>
                 {formatDate(backup.uploadedOnUtc)}
                 {index === 0 && <span className='ml-2 text-xs text-muted-foreground'>mais recente</span>}
                 <span className='ml-2 text-xs text-muted-foreground'>{Math.round(backup.sizeBytes / 1024)} KB</span>
+                {backup.label && <span className='ml-2 truncate text-xs text-sky-600 dark:text-sky-400'>{backup.label}</span>}
               </span>
-              <Button size='sm' variant='outline' disabled={isRestoring} onClick={() => setConfirming(backup)}>
-                Restaurar
-              </Button>
+              <span className='flex shrink-0 gap-1'>
+                <Button size='sm' variant='ghost' aria-label='Baixar este backup' onClick={() => handleDownload(backup)}>
+                  <Download className='size-4' />
+                </Button>
+                <Button size='sm' variant='outline' disabled={isRestoring} onClick={() => setConfirming(backup)}>
+                  Restaurar
+                </Button>
+              </span>
             </li>
           ))}
         </ul>
@@ -120,4 +136,11 @@ function isFireRedSave (bytes: ArrayBuffer) {
 
 function formatDate (utc: string) {
   return new Date(utc).toLocaleString()
+}
+
+// 2026-11-21 14h05, safe in a file name.
+function fileDate (utc: string) {
+  const d = new Date(utc)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}h${pad(d.getMinutes())}`
 }

@@ -13,6 +13,7 @@ import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { SaveBackups, saveBackupsQueryKey } from './save-backups.tsx'
 import { FireRedTransfer } from './firered-transfer.tsx'
+import { SaveImportExport } from './save-import-export.tsx'
 
 export interface FireRedSyncProps {
   emulator: RefObject<GbaEmulatorHandle | null>
@@ -140,6 +141,8 @@ export function FireRedSync ({ emulator }: FireRedSyncProps) {
       )}
 
       {user && <FireRedTransfer emulator={emulator} />}
+
+      {user && <SaveImportExport emulator={emulator} />}
 
       {user && <SaveBackups emulator={emulator} />}
     </section>

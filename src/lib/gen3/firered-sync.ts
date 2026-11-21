@@ -148,9 +148,11 @@ export async function syncFireRedSave (
 /**
  * Stores the save file, byte for byte, as a backup on PokeHub.
  */
-export async function backUpSave (saveFile: ArrayBuffer): Promise<SaveBackup> {
+export async function backUpSave (saveFile: ArrayBuffer, label?: string): Promise<SaveBackup> {
   const form = new FormData()
   form.append('file', new Blob([saveFile], { type: 'application/octet-stream' }), 'firered.sav')
+  // Where it came from, when it isn't a sync (an imported file, say).
+  if (label) form.append('label', label.slice(0, 100))
 
   const { data } = await fireRedApi.post<SaveBackup>('game/save/files', form)
 
@@ -162,6 +164,7 @@ export interface SaveFileBackup {
   sizeBytes: number
   sha256: string
   uploadedOnUtc: string
+  label: string | null
 }
 
 /**
