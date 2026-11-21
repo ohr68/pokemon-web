@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { Seo } from '@/components/seo.tsx'
 import { NavLink, useParams } from 'react-router-dom'
 import { camelCase, cn, getFormattedNumber } from '@/lib/utils.ts'
-import { ArrowLeftIcon } from 'lucide-react'
+import { ArrowLeftIcon, Sparkles } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchPokemonByName } from '@/api/fetch-pokemon-by-name.ts'
 import { fetchPokemonSpecies } from '@/api/fetch-pokemon-species.ts'
@@ -17,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.t
 
 export function PokemonDetails () {
   const { name } = useParams<{ name: string }>()
+  const [isShiny, setIsShiny] = useState(false)
 
   const { data: pokemon, isLoading } = useQuery({
     queryKey: ['pokemon', name],
@@ -34,10 +36,14 @@ export function PokemonDetails () {
 
   const types = pokemon?.types.map(({ type }) => type.name) ?? []
 
+  const art = pokemon?.sprites.other
+  const normalArt = art?.home.frontDefault ?? art?.officialArtwork?.frontDefault
+  const shinyArt = art?.home.frontShiny ?? art?.officialArtwork?.frontShiny
+
   const evolution = (
     <div className='flex flex-col gap-2'>
       <span className='text-xs font-semibold uppercase tracking-widest text-muted-foreground'>Evolution</span>
-      <PokemonEvolutionChain url={species?.evolutionChain.url} currentName={species?.name} />
+      <PokemonEvolutionChain url={species?.evolutionChain.url} currentName={species?.name} shiny={isShiny} />
     </div>
   )
 
@@ -89,8 +95,22 @@ export function PokemonDetails () {
                 getTypeStyle(types[0]).gradient)}
             >
               <PokemonArtBackdrop types={types} size='details' />
+              {shinyArt && (
+                <button
+                  type='button'
+                  aria-pressed={isShiny}
+                  onClick={() => setIsShiny(!isShiny)}
+                  className={cn(
+                    'absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold shadow-md ring-1 transition-colors',
+                    isShiny ? 'bg-yellow-400 text-black ring-yellow-300' : 'bg-black/40 text-white ring-white/20 hover:bg-black/55'
+                  )}
+                >
+                  <Sparkles className='size-3.5' />
+                  Shiny
+                </button>
+              )}
               <img
-                src={pokemon?.sprites.other.home.frontDefault ?? pokemon?.sprites.other.officialArtwork?.frontDefault}
+                src={isShiny && shinyArt ? shinyArt : normalArt}
                 // On larger screens the art moves up and shrinks to stay clear of the evolution panel.
                 className='h-4/5 w-4/5 object-contain drop-shadow-lg md:h-[62%] md:-translate-y-[14%]'
                 alt={pokemon?.name}

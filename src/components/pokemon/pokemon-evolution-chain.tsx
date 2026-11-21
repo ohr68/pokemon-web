@@ -11,6 +11,8 @@ import { homeSprite } from '@/lib/sprites.ts'
 export interface PokemonEvolutionChainProps {
   url?: string
   currentName?: string
+  // Shows the shiny sprites.
+  shiny?: boolean
 }
 
 interface Stage {
@@ -42,7 +44,7 @@ function toStages (chain: EvolutionChain): Array<Array<Stage>> {
   return stages
 }
 
-export function PokemonEvolutionChain ({ url, currentName }: PokemonEvolutionChainProps) {
+export function PokemonEvolutionChain ({ url, currentName, shiny = false }: PokemonEvolutionChainProps) {
   const { data, isLoading } = useQuery({
     queryKey: ['evolution-chain', url],
     queryFn: () => fetchEvolutionChain({ endpoint: url! }),
@@ -80,7 +82,7 @@ export function PokemonEvolutionChain ({ url, currentName }: PokemonEvolutionCha
                   name === currentName && 'bg-muted ring-1 ring-border'
                 )}
               >
-                <img src={homeSprite(id)} alt={name} loading='lazy' className='size-16 object-contain drop-shadow sm:size-20' />
+                <img src={homeSprite(id, shiny)} alt={name} loading='lazy' className='size-16 object-contain drop-shadow sm:size-20' />
                 <span className='max-w-full truncate text-[0.65rem] font-semibold sm:text-sm'>{camelCase(name)}</span>
               </NavLink>
             ))}
