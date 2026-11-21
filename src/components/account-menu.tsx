@@ -12,10 +12,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { signIn } from '@/lib/auth.ts'
 import { useTrainerLevel } from '@/hooks/use-trainer-level.ts'
+import { useWallet } from '@/hooks/use-wallet.ts'
+import { CoinAmount } from '@/components/coin-amount.tsx'
 
 export function AccountMenu () {
   const auth = useAuth()
   const level = useTrainerLevel()
+  const wallet = useWallet()
 
   if (auth.isLoading) {
     return null
@@ -64,6 +67,14 @@ export function AccountMenu () {
             {level.data && <span className='ml-auto text-xs text-muted-foreground'>Nv. {level.data.level}</span>}
           </Link>
         </DropdownMenuItem>
+        {wallet.data && (
+          <DropdownMenuItem asChild>
+            <Link to='/shop'>
+              <span className='flex-1'>Moedas</span>
+              <CoinAmount amount={wallet.data.balance} className='text-xs' />
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant='destructive' onClick={handleSignOut}>
           <LogOut className='h-4 w-4' />

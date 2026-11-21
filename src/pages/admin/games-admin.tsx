@@ -13,6 +13,7 @@ import { apiUrl, fetchManagedGames, registerGame, uploadGameFile } from '@/api/p
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { cn } from '@/lib/utils.ts'
 import { AdminOnly } from './admin-only.tsx'
+import { AdminTabs } from './admin-tabs.tsx'
 
 export function GamesAdmin () {
   return (
@@ -31,6 +32,8 @@ function GamesAdminPage () {
       <Seo title='Admin · Jogos' description='Gerencie os jogos do PokeHub' name='pokemon.app' type='user' />
 
       <div className='mx-auto flex w-full max-w-5xl flex-col gap-6'>
+        <AdminTabs />
+
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <h1 className='text-3xl font-bold tracking-tight'>Jogos</h1>
           {!isCreating && <Button onClick={() => setIsCreating(true)}><Plus className='size-4' /> Novo jogo</Button>}

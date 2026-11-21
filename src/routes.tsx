@@ -12,6 +12,8 @@ import { Play } from '@/pages/app/play/play.tsx'
 import { Games } from '@/pages/app/play/games.tsx'
 import { GamesAdmin } from '@/pages/admin/games-admin.tsx'
 import { GameAdmin } from '@/pages/admin/game-admin.tsx'
+import { ShopAdmin } from '@/pages/admin/shop-admin.tsx'
+import { Shop } from '@/pages/app/shop/shop.tsx'
 import { Pokedex } from '@/pages/app/pokedex/pokedex.tsx'
 import { PokemonDetails } from '@/pages/app/pokedex/pokemon-details.tsx'
 
@@ -29,7 +31,9 @@ export const router = createBrowserRouter([
       { path: '/play', element: <Games /> },
       { path: '/play/:slug', element: <Play /> },
       { path: '/admin/games', element: <GamesAdmin /> },
-      { path: '/admin/games/:gameId', element: <GameAdmin /> }
+      { path: '/admin/games/:gameId', element: <GameAdmin /> },
+      { path: '/shop', element: <Shop /> },
+      { path: '/admin/shop', element: <ShopAdmin /> }
     ]
   },
   // The sign-in page has its own full-screen layout.

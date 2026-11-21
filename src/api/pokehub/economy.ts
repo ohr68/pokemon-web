@@ -1,0 +1,54 @@
+import { pokehubApi } from '@/lib/pokehub-api.ts'
+
+export type CoinReason = 'caught_shiny' | 'caught_rare' | 'earned_badge' | 'earned_trophy' | 'leveled_up' | 'purchase' | 'refund'
+
+export interface Wallet {
+  balance: number
+  // Positive when earned, negative when spent; newest first.
+  recent: Array<{ reason: CoinReason, amount: number, occurredOnUtc: string }>
+}
+
+export interface ShopOffer {
+  id: string
+  speciesId: number
+  speciesName: string
+  isRare: boolean
+  level: number
+  isShiny: boolean
+  price: number
+  // How many are left; null when there is no limit.
+  stock: number | null
+  isActive: boolean
+}
+
+export interface PurchaseResult {
+  purchaseId: string
+  pokemonId: string
+  balance: number
+}
+
+export async function fetchMyWallet (): Promise<Wallet> {
+  return (await pokehubApi.get<Wallet>('economy/me/wallet')).data
+}
+
+export async function fetchShop (): Promise<ShopOffer[]> {
+  return (await pokehubApi.get<ShopOffer[]>('economy/shop')).data
+}
+
+export async function buyOffer (offerId: string): Promise<PurchaseResult> {
+  return (await pokehubApi.post<PurchaseResult>(`economy/shop/${offerId}/buy`)).data
+}
+
+// Admin
+
+export async function fetchManagedOffers (): Promise<ShopOffer[]> {
+  return (await pokehubApi.get<ShopOffer[]>('economy/shop/manage')).data
+}
+
+export async function createOffer (input: { speciesId: number, level: number, isShiny: boolean, price: number, stock: number | null }): Promise<string> {
+  return (await pokehubApi.post<string>('economy/shop/offers', input)).data
+}
+
+export async function updateOffer (offerId: string, input: { price: number, stock: number | null, isActive: boolean }) {
+  await pokehubApi.put(`economy/shop/offers/${offerId}`, input)
+}

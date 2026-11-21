@@ -1,5 +1,5 @@
 import { Separator } from '@radix-ui/react-separator'
-import { ArrowLeftRight, Gamepad2, Home, List, Shield } from 'lucide-react'
+import { ArrowLeftRight, Gamepad2, Home, List, Shield, ShoppingBag } from 'lucide-react'
 import { usePermissions } from '@/hooks/use-permissions.ts'
 import { ModeToggle } from './theme/theme-toggle'
 import { NavLink } from './nav-link'
@@ -33,6 +33,10 @@ export function Header () {
           <NavLink to='/play'>
             <Gamepad2 className='h-5 w-5 lg:h-4 lg:w-4' />
             <span className='sr-only lg:not-sr-only'>Jogar</span>
+          </NavLink>
+          <NavLink to='/shop'>
+            <ShoppingBag className='h-5 w-5 lg:h-4 lg:w-4' />
+            <span className='sr-only lg:not-sr-only'>Loja</span>
           </NavLink>
           {isAdmin && (
             <NavLink to='/admin/games'>
