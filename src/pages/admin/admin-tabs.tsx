@@ -10,6 +10,7 @@ export function AdminTabs () {
     <nav className='flex gap-6 border-b'>
       <NavLink to='/admin/games' className={tab}>Jogos</NavLink>
       <NavLink to='/admin/shop' className={tab}>Loja</NavLink>
+      <NavLink to='/admin/users' className={tab}>Usuários</NavLink>
       <NavLink to='/admin/system' className={tab}>Sistema</NavLink>
     </nav>
   )
