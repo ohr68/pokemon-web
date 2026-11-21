@@ -15,7 +15,34 @@ export interface TrainerLevel {
   xpIntoLevel: number
   xpForNextLevel: number | null
   maxLevel: number
+  stats: TrainerStats
   recentXp: XpEntry[]
+}
+
+export interface TrainerStats {
+  catches: number
+  shinyCatches: number
+  speciesDiscovered: number
+  trades: number
+  evolutions: number
+  trophies: number
+}
+
+export type TrophyTier = 'bronze' | 'silver' | 'gold'
+
+export interface Trophy {
+  code: string
+  name: string
+  description: string
+  tier: TrophyTier
+  // The trainer's count toward target, capped at it.
+  progress: number
+  target: number
+  earnedOnUtc: string | null
+}
+
+export async function fetchMyTrophies (): Promise<Trophy[]> {
+  return (await pokehubApi.get<Trophy[]>('progression/me/trophies')).data
 }
 
 export async function fetchMyLevel (): Promise<TrainerLevel> {

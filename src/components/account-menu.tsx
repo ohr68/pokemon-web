@@ -1,5 +1,6 @@
 import { useAuth } from 'react-oidc-context'
-import { ChevronDown, LogIn, LogOut } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ChevronDown, LogIn, LogOut, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -55,6 +56,14 @@ export function AccountMenu () {
           <span>{name}</span>
           <span className='text-xs font-normal text-muted-foreground'>{profile?.email}</span>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to='/trainer'>
+            <UserRound className='h-4 w-4' />
+            Meu treinador
+            {level.data && <span className='ml-auto text-xs text-muted-foreground'>Nv. {level.data.level}</span>}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant='destructive' onClick={handleSignOut}>
           <LogOut className='h-4 w-4' />

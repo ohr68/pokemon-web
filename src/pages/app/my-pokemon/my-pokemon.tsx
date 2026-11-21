@@ -10,7 +10,6 @@ import { OwnedPokemonCard } from './owned-pokemon-card.tsx'
 import { PokedexProgress } from './pokedex-progress.tsx'
 import { StarterPicker } from './starter-picker.tsx'
 import { TrainerCode } from './trainer-code.tsx'
-import { TrainerLevelCard } from './trainer-level.tsx'
 
 export function MyPokemon () {
   const auth = useAuth()
@@ -58,8 +57,6 @@ export function MyPokemon () {
           </h1>
           {trainer.data && <TrainerCode code={trainer.data.code} />}
         </div>
-
-        {hasStarter && <TrainerLevelCard />}
 
         {isPreparing && (
           <div className='flex items-center gap-3 rounded-xl border p-6'>
