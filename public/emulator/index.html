@@ -27,11 +27,17 @@
     // this before removing the emulator when the player leaves the Jogar page.
     const SAVE_FLUSH_INTERVAL = 15_000
 
+    // Only once the game is running. Before that the emulator's save memory is still blank,
+    // and writing it would replace the real save in browser storage.
+    let gameStarted = false
+
     window.flushSave = function flushSave () {
+      if (!gameStarted) return
+
       try {
         window.EJS_emulator?.gameManager?.saveSaveFiles()
       } catch {
-        // The game hasn't started yet: nothing to save.
+        // The emulator is shutting down: nothing to save.
       }
     }
 
@@ -41,12 +47,26 @@
     })
     window.addEventListener('pagehide', window.flushSave)
 
+    // On a reload or a closed tab, EmulatorJS writes the save and unmounts its storage right
+    // away. The write's persist step then runs against the unmounted, empty folder and deletes
+    // every save from IndexedDB. Registered before EmulatorJS loads, this keeps its handler
+    // from running; the save is already stored by the flushes above.
+    window.addEventListener('beforeunload', (event) => {
+      event.stopImmediatePropagation()
+      window.flushSave()
+    }, true)
+
     // The app asks for the game's save to sync it to PokeHub. getSaveFile() flushes the
     // in-memory save first, so it matches what the game last wrote.
     window.addEventListener('message', (event) => {
       if (event.origin !== window.location.origin || event.data?.type !== 'getSave') return
 
       const { requestId } = event.data
+
+      if (!gameStarted) {
+        notify({ type: 'save', requestId, error: 'Start the game before syncing.' })
+        return
+      }
 
       try {
         const save = window.EJS_emulator?.gameManager?.getSaveFile()
@@ -114,7 +134,10 @@
       window.EJS_color = '#ef4444'
       window.EJS_backgroundColor = '#000000'
       window.EJS_ready = () => notify({ type: 'loaded' })
-      window.EJS_onGameStart = () => notify({ type: 'started' })
+      window.EJS_onGameStart = () => {
+        gameStarted = true
+        notify({ type: 'started' })
+      }
 
       const loader = document.createElement('script')
       loader.src = `${EMULATORJS_DATA}loader.js`
