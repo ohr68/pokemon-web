@@ -159,6 +159,7 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
           <strong>{result.found}</strong> Pokémon encontrados: <strong>{result.added}</strong> novos no PokeHub,{' '}
           {result.alreadySynced} já estavam lá{result.skipped > 0 ? `, ${result.skipped} ignorados (ovos ou ilegíveis)` : ''}.{' '}
           <Link to='/my-pokemon' className='underline underline-offset-4'>Ver em Meus Pokémons</Link>
+          {!result.detailsSynced && <span className='block text-xs text-amber-600 dark:text-amber-400'>Os dados de batalha e as estatísticas não foram atualizados desta vez.</span>}
         </p>
       )}
 

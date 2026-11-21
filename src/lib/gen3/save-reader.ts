@@ -57,6 +57,37 @@ export const BLOCK_ORDERS = [
 ]
 const PARTY_LEVEL_OFFSET = 0x54
 
+export interface Gen3Move {
+  id: number
+  pp: number
+  // PP Ups used on this move, 0 to 3.
+  ppUps: number
+}
+
+// Only the party keeps these: a Pokémon's stats are worked out again when it leaves the PC.
+export interface Gen3PartyStats {
+  currentHp: number
+  maxHp: number
+  attack: number
+  defense: number
+  speed: number
+  specialAttack: number
+  specialDefense: number
+}
+
+export interface Gen3Battle {
+  // 0 to 24, in the games' order (Hardy to Quirky).
+  nature: number
+  abilitySlot: number
+  heldItemId: number
+  friendship: number
+  moves: Gen3Move[]
+  // HP, Attack, Defense, Speed, Sp. Atk, Sp. Def.
+  ivs: number[]
+  evs: number[]
+  stats: Gen3PartyStats | null
+}
+
 export interface Gen3Pokemon {
   // With the original trainer id, identifies this exact Pokémon.
   personality: number
@@ -71,6 +102,7 @@ export interface Gen3Pokemon {
   location: 'party' | 'box'
   // Where it sits in the PC (0 is box 1, slot 1), for box Pokémon.
   boxSlot: number | null
+  battle: Gen3Battle
   // Its 80 bytes as the game stores them in a box (encrypted); a party Pokémon's first 80.
   raw: Uint8Array
 }
@@ -224,6 +256,8 @@ function readPokemon (bytes: Uint8Array, location: 'party' | 'box', boxSlot: num
   const order = BLOCK_ORDERS[personality % 24]
   const growth = order.indexOf('G') * BLOCK_SIZE
   const misc = order.indexOf('M') * BLOCK_SIZE
+  const attacks = order.indexOf('A') * BLOCK_SIZE
+  const evBlock = order.indexOf('E') * BLOCK_SIZE
 
   const gen3Species = data.getUint16(growth, true)
   if (gen3Species === 0) return 'empty'
@@ -244,6 +278,49 @@ function readPokemon (bytes: Uint8Array, location: 'party' | 'box', boxSlot: num
     isShiny: shinyValue < 8,
     location,
     boxSlot,
+    battle: readBattle(view, data, personality, growth, attacks, evBlock, misc, location),
     raw: bytes.slice(0, BOX_POKEMON_SIZE)
+  }
+}
+
+function readBattle (
+  view: DataView,
+  data: DataView,
+  personality: number,
+  growth: number,
+  attacks: number,
+  evBlock: number,
+  misc: number,
+  location: 'party' | 'box'
+): Gen3Battle {
+  const ppBonuses = data.getUint8(growth + 8)
+  const moves: Gen3Move[] = []
+
+  for (let i = 0; i < 4; i++) {
+    const id = data.getUint16(attacks + i * 2, true)
+    if (id !== 0) moves.push({ id, pp: data.getUint8(attacks + 8 + i), ppUps: (ppBonuses >> (i * 2)) & 3 })
+  }
+
+  const ivWord = data.getUint32(misc + 4, true)
+
+  return {
+    nature: personality % 25,
+    abilitySlot: ivWord >>> 31,
+    heldItemId: data.getUint16(growth + 2, true),
+    friendship: data.getUint8(growth + 9),
+    moves,
+    ivs: Array.from({ length: 6 }, (_, i) => (ivWord >>> (i * 5)) & 31),
+    evs: Array.from({ length: 6 }, (_, i) => data.getUint8(evBlock + i)),
+    stats: location === 'party'
+      ? {
+          currentHp: view.getUint16(0x56, true),
+          maxHp: view.getUint16(0x58, true),
+          attack: view.getUint16(0x5A, true),
+          defense: view.getUint16(0x5C, true),
+          speed: view.getUint16(0x5E, true),
+          specialAttack: view.getUint16(0x60, true),
+          specialDefense: view.getUint16(0x62, true)
+        }
+      : null
   }
 }

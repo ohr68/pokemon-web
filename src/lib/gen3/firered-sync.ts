@@ -1,6 +1,7 @@
 import { fireRedApi } from '@/lib/firered-auth.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
-import { readGen3Save, type Gen3Pokemon } from './save-reader.ts'
+import { readGameStats } from './game-stats.ts'
+import { readGen3Save, type Gen3Pokemon, type Gen3Save } from './save-reader.ts'
 import { KANTO_BADGES } from './kanto-badges.ts'
 
 export interface Gen3Species {
@@ -57,6 +58,8 @@ export interface SyncResult {
   leftGame: LeftGamePokemon[]
   // Every catch key in the game now, to confirm the removal with.
   presentCatchKeys: string[]
+  // False when the Pokémon synced but their battle data or the game's stats didn't.
+  detailsSynced: boolean
 }
 
 interface LeftGameResponse {
@@ -127,6 +130,7 @@ export async function syncFireRedSave (
   // Mirror: a dry run lists Pokémon PokeHub still has in the FireRed save that are no longer
   // in the game (released or traded away there). Nothing is removed until confirmed.
   const presentCatchKeys = catches.map((c) => c.catchKey)
+  const detailsSynced = await syncDetails(saveFile, save)
   const leftGame = presentCatchKeys.length === 0
     ? []
     : (await fireRedApi.post<LeftGameResponse[]>('game/save/reconcile', { presentCatchKeys, dryRun: true })).data
@@ -141,7 +145,21 @@ export async function syncFireRedSave (
     alreadySynced: catches.length - added,
     skipped: save.skipped + (save.pokemon.length - catches.length),
     leftGame: leftGame.map((p) => ({ ...p, speciesName: nameById.get(p.speciesId) ?? `#${p.speciesId}` })),
-    presentCatchKeys
+    presentCatchKeys,
+    detailsSynced
+  }
+}
+
+// Extras on top of the Pokémon themselves: failing here shouldn't fail the sync.
+async function syncDetails (saveFile: ArrayBuffer, save: Gen3Save): Promise<boolean> {
+  try {
+    await fireRedApi.put('game/save/battle-data', {
+      pokemon: save.pokemon.map((p) => ({ catchKey: catchKeyFor(p), data: p.battle }))
+    })
+    await fireRedApi.put('game/save/stats', readGameStats(saveFile))
+    return true
+  } catch {
+    return false
   }
 }
 

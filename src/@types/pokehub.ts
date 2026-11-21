@@ -49,6 +49,29 @@ export interface OwnedPokemon {
   isAwaitingDelivery: boolean
   // In the game's own save: only the game can send it back to the hub.
   isInsideGame: boolean
+  // JSON, as the game last reported it (see BattleData); empty until a game syncs it.
+  battleData: string | null
+}
+
+export interface BattleData {
+  nature: number
+  abilitySlot: number
+  heldItemId: number
+  friendship: number
+  moves: Array<{ id: number, pp: number, ppUps: number }>
+  // HP, Attack, Defense, Speed, Sp. Atk, Sp. Def.
+  ivs: number[]
+  evs: number[]
+  // Only for Pokémon in the party.
+  stats: {
+    currentHp: number
+    maxHp: number
+    attack: number
+    defense: number
+    speed: number
+    specialAttack: number
+    specialDefense: number
+  } | null
 }
 
 export interface Save {

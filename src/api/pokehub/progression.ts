@@ -40,6 +40,22 @@ export async function fetchMyBadges (): Promise<GameBadges[]> {
   return (await pokehubApi.get<GameBadges[]>('progression/me/badges')).data
 }
 
+export interface PlayerGameStats {
+  gameId: string
+  gameName: string
+  playTimeSeconds: number
+  money: number
+  pokedexSeen: number
+  pokedexOwned: number
+  // The game's own counters by name, such as steps or totalBattles.
+  counters: Record<string, number>
+  updatedOnUtc: string
+}
+
+export async function fetchMyGameStats (): Promise<PlayerGameStats[]> {
+  return (await pokehubApi.get<PlayerGameStats[]>('games/me/stats')).data
+}
+
 export type TrophyTier = 'bronze' | 'silver' | 'gold'
 
 export interface Trophy {

@@ -7,6 +7,7 @@ import { TrainerLevelCard } from './trainer-level.tsx'
 import { TrainerStatsGrid } from './trainer-stats.tsx'
 import { TrophyShelf } from './trophy-shelf.tsx'
 import { BadgeCase } from './badge-case.tsx'
+import { GameStatsSection } from './game-stats.tsx'
 import { WalletCard } from './wallet-card.tsx'
 
 // The trainer's own page: level, stats and trophies (more to come: badges, coins).
@@ -28,6 +29,8 @@ export function Trainer () {
         <WalletCard />
 
         {level.data && <TrainerStatsGrid stats={level.data.stats} />}
+
+        <GameStatsSection />
 
         <BadgeCase />
 
