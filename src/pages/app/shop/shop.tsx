@@ -7,19 +7,20 @@ import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { CoinAmount } from '@/components/coin-amount.tsx'
-import { buyOffer, fetchShop, type ShopOffer } from '@/api/pokehub/economy.ts'
+import { buyItemOffer, buyOffer, fetchItemOffers, fetchShop, type ItemOffer, type ShopOffer } from '@/api/pokehub/economy.ts'
 import { useWallet } from '@/hooks/use-wallet.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
-import { homeSprite } from '@/lib/sprites.ts'
+import { homeSprite, itemSprite } from '@/lib/sprites.ts'
 import { camelCase, cn } from '@/lib/utils.ts'
 
 // Pokémon for sale with coins. What's bought goes to the trainer's hub, from where it can
 // be moved into a game.
 export function Shop () {
   const offers = useQuery({ queryKey: ['pokehub', 'shop'], queryFn: fetchShop })
+  const items = useQuery({ queryKey: ['pokehub', 'shop', 'items'], queryFn: fetchItemOffers })
   const wallet = useWallet()
 
-  if (offers.isLoading) return <PageLoading />
+  if (offers.isLoading || items.isLoading) return <PageLoading />
 
   return (
     <>
@@ -40,18 +41,37 @@ export function Shop () {
           )}
         </div>
 
-        {offers.data?.length === 0 && (
+        {offers.data?.length === 0 && items.data?.length === 0 && (
           <div className='flex flex-col items-center gap-3 rounded-2xl border p-10 text-center text-muted-foreground'>
             <ShoppingBag className='size-10' />
             Nada à venda no momento. Volte depois!
           </div>
         )}
 
-        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-          {offers.data?.map((offer) => (
-            <OfferCard key={offer.id} offer={offer} balance={wallet.data?.balance ?? 0} />
-          ))}
-        </div>
+        {(offers.data?.length ?? 0) > 0 && (
+          <section className='flex flex-col gap-3'>
+            <h2 className='text-xl font-semibold'>Pokémon</h2>
+            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+              {offers.data?.map((offer) => (
+                <OfferCard key={offer.id} offer={offer} balance={wallet.data?.balance ?? 0} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {(items.data?.length ?? 0) > 0 && (
+          <section className='flex flex-col gap-3'>
+            <div className='flex flex-col gap-1'>
+              <h2 className='text-xl font-semibold'>Itens</h2>
+              <p className='text-sm text-muted-foreground'>Vão para a mochila do FireRed: entregue na página do jogo, em Jogar.</p>
+            </div>
+            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+              {items.data?.map((offer) => (
+                <ItemCard key={offer.id} offer={offer} balance={wallet.data?.balance ?? 0} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </>
   )
@@ -114,6 +134,57 @@ function OfferCard ({ offer, balance }: { offer: ShopOffer, balance: number }) {
             </Button>
             )}
       </div>
+    </div>
+  )
+}
+
+function ItemCard ({ offer, balance }: { offer: ItemOffer, balance: number }) {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const [confirming, setConfirming] = useState(false)
+  const [isBuying, setIsBuying] = useState(false)
+  const canAfford = balance >= offer.price
+
+  async function handleBuy () {
+    setIsBuying(true)
+    try {
+      const result = await buyItemOffer(offer.id)
+      toast.success(`${offer.itemName} comprado! Saldo: ${result.balance} moedas.`, {
+        action: { label: 'Entregar', onClick: () => navigate('/play/firered') }
+      })
+      setConfirming(false)
+    } catch (error) {
+      toast.error(getProblem(error)?.detail ?? 'Não foi possível comprar.')
+    } finally {
+      setIsBuying(false)
+      await queryClient.invalidateQueries({ queryKey: ['pokehub'] })
+    }
+  }
+
+  return (
+    <div className='flex flex-col gap-3 rounded-2xl border bg-card p-4'>
+      <div className='flex items-center gap-3'>
+        <img src={itemSprite(offer.itemName)} alt='' loading='lazy' className='size-12 shrink-0' style={{ imageRendering: 'pixelated' }} />
+        <div className='flex min-w-0 flex-col'>
+          <span className='truncate font-semibold'>{offer.itemName}</span>
+          <span className='text-sm text-muted-foreground'>
+            × {offer.quantity}{offer.stock !== null && ` · ${offer.stock} ${offer.stock === 1 ? 'restante' : 'restantes'}`}
+          </span>
+        </div>
+      </div>
+      <CoinAmount amount={offer.price} className='text-lg' />
+      {confirming
+        ? (
+          <div className='mt-auto flex gap-2'>
+            <Button className='flex-1' disabled={isBuying} onClick={handleBuy}>{isBuying ? 'Comprando...' : 'Confirmar'}</Button>
+            <Button variant='outline' disabled={isBuying} onClick={() => setConfirming(false)}>Cancelar</Button>
+          </div>
+          )
+        : (
+          <Button className='mt-auto' disabled={!canAfford} onClick={() => setConfirming(true)}>
+            {canAfford ? 'Comprar' : 'Moedas insuficientes'}
+          </Button>
+          )}
     </div>
   )
 }

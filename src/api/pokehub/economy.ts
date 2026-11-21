@@ -52,3 +52,65 @@ export async function createOffer (input: { speciesId: number, level: number, is
 export async function updateOffer (offerId: string, input: { price: number, stock: number | null, isActive: boolean }) {
   await pokehubApi.put(`economy/shop/offers/${offerId}`, input)
 }
+
+// Bag items
+
+export interface GameItem {
+  id: number
+  name: string
+  pocket: string
+}
+
+export interface ItemOffer {
+  id: string
+  itemId: number
+  itemName: string
+  pocket: string
+  // How many of the item one purchase gives.
+  quantity: number
+  price: number
+  stock: number | null
+  isActive: boolean
+}
+
+// Bought and waiting to enter a game's bag.
+export interface AwaitingItem {
+  id: string
+  itemId: number
+  itemName: string
+  pocket: string
+  quantity: number
+  purchasedOnUtc: string
+}
+
+export async function fetchItemOffers (): Promise<ItemOffer[]> {
+  return (await pokehubApi.get<ItemOffer[]>('economy/shop/items')).data
+}
+
+export async function buyItemOffer (offerId: string): Promise<{ purchaseId: string, balance: number }> {
+  return (await pokehubApi.post<{ purchaseId: string, balance: number }>(`economy/shop/items/${offerId}/buy`)).data
+}
+
+export async function fetchAwaitingItems (): Promise<AwaitingItem[]> {
+  return (await pokehubApi.get<AwaitingItem[]>('economy/me/items')).data
+}
+
+export async function markItemsDelivered (purchaseIds: string[]) {
+  await pokehubApi.post('economy/me/items/delivered', { purchaseIds })
+}
+
+export async function fetchItemCatalog (): Promise<GameItem[]> {
+  return (await pokehubApi.get<GameItem[]>('economy/shop/items/catalog')).data
+}
+
+export async function fetchManagedItemOffers (): Promise<ItemOffer[]> {
+  return (await pokehubApi.get<ItemOffer[]>('economy/shop/items/manage')).data
+}
+
+export async function createItemOffer (input: { itemId: number, quantity: number, price: number, stock: number | null }): Promise<string> {
+  return (await pokehubApi.post<string>('economy/shop/items', input)).data
+}
+
+export async function updateItemOffer (offerId: string, input: { price: number, stock: number | null, isActive: boolean }) {
+  await pokehubApi.put(`economy/shop/items/${offerId}`, input)
+}

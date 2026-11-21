@@ -15,6 +15,7 @@ import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { SaveBackups, saveBackupsQueryKey } from './save-backups.tsx'
 import { deliveriesQueryKey, FireRedTransfer } from './firered-transfer.tsx'
 import { AutoSync } from './auto-sync.tsx'
+import { FireRedItems } from './firered-items.tsx'
 import { SaveImportExport } from './save-import-export.tsx'
 
 export interface FireRedSyncProps {
@@ -179,6 +180,8 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
       )}
 
       {user && <FireRedTransfer emulator={emulator} />}
+
+      {user && <FireRedItems emulator={emulator} />}
 
       {user && <SaveImportExport emulator={emulator} />}
 
