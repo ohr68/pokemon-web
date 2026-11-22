@@ -1,4 +1,4 @@
-import type { OwnedPokemon, PokedexProgress, Save, Trainer } from '@/@types/pokehub.ts'
+import type { OwnedPokemon, PokedexProgress, Save, Trainer, OwnedPokemonDetails } from '@/@types/pokehub.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
 
 // Everything under pokedex/me acts on the signed-in trainer.
@@ -13,6 +13,10 @@ export async function fetchMyPokemon (): Promise<OwnedPokemon[]> {
   const response = await pokehubApi.get<OwnedPokemon[]>('pokedex/me/pokemon')
 
   return response.data
+}
+
+export async function fetchMyPokemonDetails (pokemonId: string): Promise<OwnedPokemonDetails> {
+  return (await pokehubApi.get<OwnedPokemonDetails>(`pokedex/me/pokemon/${pokemonId}`)).data
 }
 
 export async function fetchMyProgress (): Promise<PokedexProgress> {

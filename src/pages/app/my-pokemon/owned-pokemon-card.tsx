@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/dropdown-menu.tsx'
 import { PokemonArtBackdrop } from '@/components/pokemon/pokemon-art-backdrop.tsx'
 import { PokemonTypeBadge } from '@/components/pokemon/pokemon-type-badge.tsx'
-import { BattleDataPanel } from './battle-data-panel.tsx'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { getTypeStyle } from '@/lib/pokemon-types.ts'
 import { homeSprite } from '@/lib/sprites.ts'
@@ -75,7 +74,7 @@ export function OwnedPokemonCard ({ pokemon, saves }: OwnedPokemonCardProps) {
   return (
     <div className='flex flex-col overflow-hidden rounded-xl border bg-card'>
       <Link
-        to={`/details/${pokemon.speciesName}`}
+        to={`/my-pokemon/${pokemon.id}`}
         className={cn(
           'relative isolate flex aspect-4/3 items-center justify-center overflow-hidden bg-gradient-to-b',
           getTypeStyle(pokemon.primaryType).gradient
@@ -147,8 +146,6 @@ export function OwnedPokemonCard ({ pokemon, saves }: OwnedPokemonCardProps) {
           {/* The origin belongs to the original trainer; a received Pokémon reads as traded. */}
           <span>{pokemon.isOriginalTrainer ? pokemon.origin : 'Traded'}</span>
         </div>
-
-        {pokemon.battleData && <BattleDataPanel json={pokemon.battleData} />}
 
         {/* Moves go hub to game or game to hub; between games, through the hub. */}
         {((!isInHub && !pokemon.isInsideGame) || (isInHub && saves.length > 0)) && (

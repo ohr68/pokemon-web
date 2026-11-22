@@ -49,8 +49,24 @@ export interface OwnedPokemon {
   isAwaitingDelivery: boolean
   // In the game's own save: only the game can send it back to the hub.
   isInsideGame: boolean
-  // JSON, as the game last reported it (see BattleData); empty until a game syncs it.
+}
+
+// How a Pokémon is in one game, as of that game's last sync.
+export interface PokemonGameStatus {
+  gameId: string
+  gameName: string
+  // It's in this game's save now.
+  isHere: boolean
+  isAwaitingDelivery: boolean
+  level: number | null
+  // JSON (see BattleData); empty until the game syncs it.
   battleData: string | null
+  updatedOnUtc: string | null
+}
+
+export interface OwnedPokemonDetails {
+  pokemon: OwnedPokemon
+  games: PokemonGameStatus[]
 }
 
 export interface BattleData {

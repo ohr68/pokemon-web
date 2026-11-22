@@ -130,7 +130,7 @@ export async function syncFireRedSave (
   // Mirror: a dry run lists Pokémon PokeHub still has in the FireRed save that are no longer
   // in the game (released or traded away there). Nothing is removed until confirmed.
   const presentCatchKeys = catches.map((c) => c.catchKey)
-  const detailsSynced = await syncDetails(saveFile, save)
+  const detailsSynced = await syncDetails(saveFile, save, new Map(catches.map((c) => [c.catchKey, c.level])))
   const leftGame = presentCatchKeys.length === 0
     ? []
     : (await fireRedApi.post<LeftGameResponse[]>('game/save/reconcile', { presentCatchKeys, dryRun: true })).data
@@ -151,10 +151,14 @@ export async function syncFireRedSave (
 }
 
 // Extras on top of the Pokémon themselves: failing here shouldn't fail the sync.
-async function syncDetails (saveFile: ArrayBuffer, save: Gen3Save): Promise<boolean> {
+async function syncDetails (saveFile: ArrayBuffer, save: Gen3Save, levels: Map<string, number>): Promise<boolean> {
   try {
     await fireRedApi.put('game/save/battle-data', {
-      pokemon: save.pokemon.map((p) => ({ catchKey: catchKeyFor(p), data: p.battle }))
+      pokemon: save.pokemon.flatMap((p) => {
+        const catchKey = catchKeyFor(p)
+        const level = levels.get(catchKey)
+        return level === undefined ? [] : [{ catchKey, level, data: p.battle }]
+      })
     })
     await fireRedApi.put('game/save/stats', readGameStats(saveFile))
     return true
