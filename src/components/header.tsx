@@ -11,13 +11,14 @@ export function Header () {
 
   return (
     <div className='border-b'>
-      <div className='flex h-16 items-center gap-4 px-4 sm:gap-6 sm:px-6'>
+      <div className='flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:h-16 sm:flex-nowrap sm:gap-6 sm:px-6 sm:py-0'>
         <img src={HeaderIcon} alt='header logo' className='h-10 w-10' />
 
-        <Separator orientation='vertical' className='h-6' />
+        <Separator orientation='vertical' className='hidden h-6 sm:block' />
 
-        {/* below large screens only the icons show; the labels stay for screen readers */}
-        <nav className='flex items-center space-x-4 lg:space-x-6'>
+        {/* on phones the nav takes its own row, since it can't share one with the account menu;
+            below large screens only the icons show, and the labels stay for screen readers */}
+        <nav className='order-last flex w-full items-center justify-between sm:order-none sm:w-auto sm:justify-start sm:space-x-4 lg:space-x-6'>
           <NavLink to='/'>
             <Home className='h-5 w-5 lg:h-4 lg:w-4' />
             <span className='sr-only lg:not-sr-only'>Início</span>
