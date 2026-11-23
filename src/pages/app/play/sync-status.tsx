@@ -11,6 +11,8 @@ export interface SyncStatusProps {
   progress: SyncProgress | null
   outcome: SyncOutcome | null
   isRunning: boolean
+  // The game is running in another tab, which is the one syncing.
+  isElsewhere?: boolean
   lastBackupUtc: string | null
 }
 
@@ -25,7 +27,7 @@ const TONES: Record<Tone, string> = {
 
 // The one answer to "is my game on PokeHub?". It speaks of the last in-game save, because
 // progress since then isn't in the save file and can't be seen from here.
-export function describeSync ({ progress, outcome, isRunning, lastBackupUtc }: SyncStatusProps): { tone: Tone, title: string, detail: string } {
+export function describeSync ({ progress, outcome, isRunning, isElsewhere = false, lastBackupUtc }: SyncStatusProps): { tone: Tone, title: string, detail: string } {
   if (progress) {
     return {
       tone: 'working',
@@ -44,6 +46,10 @@ export function describeSync ({ progress, outcome, isRunning, lastBackupUtc }: S
 
   if (outcome?.kind === 'no-save') {
     return { tone: 'neutral', title: 'Nenhum save ainda', detail: 'Salve dentro do jogo para sincronizar.' }
+  }
+
+  if (isElsewhere) {
+    return { tone: 'neutral', title: 'Aberto em outra aba', detail: 'Ela é quem sincroniza este save.' }
   }
 
   const backup = lastBackupUtc ? ` Último backup: ${new Date(lastBackupUtc).toLocaleString()}.` : ''

@@ -16,7 +16,8 @@ export interface GbaEmulatorHandle {
   onSaveChanged: (listener: () => void) => () => void
 }
 
-export type EmulatorStatus = 'loading' | 'loaded' | 'running' | 'error'
+// 'busy': the game is open in another tab, and this one loads it once that tab closes.
+export type EmulatorStatus = 'loading' | 'busy' | 'loaded' | 'running' | 'error'
 
 export interface GbaEmulatorProps {
   rom: ArrayBuffer
@@ -40,7 +41,7 @@ function keyName (keyCode: number): string {
 
 interface EmulatorMessage {
   source: 'pokehub-emulator'
-  type: 'ready' | 'loaded' | 'started' | 'error' | 'save' | 'restored' | 'saveChanged'
+  type: 'ready' | 'busy' | 'free' | 'loaded' | 'started' | 'error' | 'save' | 'restored' | 'saveChanged'
   message?: string
   requestId?: string
   bytes?: ArrayBuffer
@@ -57,6 +58,7 @@ export function GbaEmulator ({ rom, gameName, ref, onStatusChange, className }: 
   const [error, setError] = useState<string | null>(null)
   // Read by the handle, which outlives renders.
   const isRunning = useRef(false)
+  const isBusy = useRef(false)
   const saveListeners = useRef(new Set<() => void>())
 
   // A copy, so the stored ROM stays usable if the emulator restarts. Sent both when the
@@ -91,6 +93,7 @@ export function GbaEmulator ({ rom, gameName, ref, onStatusChange, className }: 
   useImperativeHandle(ref, () => ({
     start: () => {
       if (isRunning.current) return Promise.resolve()
+      if (isBusy.current) return Promise.reject(new Error('Este jogo está aberto em outra aba. Feche-a para continuar aqui.'))
 
       const button = frame.current?.contentDocument?.querySelector<HTMLElement>('.ejs_start_button')
       if (!button) return Promise.reject(new Error('The emulator is still loading. Try again in a moment.'))
@@ -149,6 +152,12 @@ export function GbaEmulator ({ rom, gameName, ref, onStatusChange, className }: 
 
       if (event.data.type === 'ready') {
         sendRom()
+      } else if (event.data.type === 'busy') {
+        isBusy.current = true
+        setStatus('busy')
+      } else if (event.data.type === 'free') {
+        isBusy.current = false
+        setStatus('loading')
       } else if (event.data.type === 'loaded') {
         // The emulator shows its Start button; the player's click on it allows sound.
         setStatus('loaded')

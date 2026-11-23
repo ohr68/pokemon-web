@@ -27,6 +27,10 @@ describe('describeSync', () => {
     expect(describeSync({ ...base, outcome: { kind: 'no-save', at } }).title).toBe('Nenhum save ainda')
   })
 
+  it('says when another tab has the game', () => {
+    expect(describeSync({ ...base, isRunning: false, isElsewhere: true }).title).toBe('Aberto em outra aba')
+  })
+
   it('falls back on the last backup before the first sync', () => {
     const state = describeSync({ ...base, isRunning: false, lastBackupUtc: at.toISOString() })
     expect(state.title).toBe('Jogo fechado')

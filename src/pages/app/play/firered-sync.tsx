@@ -22,10 +22,12 @@ import { SyncStatus, type SyncOutcome } from './sync-status.tsx'
 export interface FireRedSyncProps {
   emulator: RefObject<GbaEmulatorHandle | null>
   isRunning: boolean
+  // The game is open in another tab.
+  isElsewhere: boolean
 }
 
 // Brings the Pokémon from the FireRed save into PokeHub, as the FireRed game.
-export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
+export function FireRedSync ({ emulator, isRunning, isElsewhere }: FireRedSyncProps) {
   const [user, setUser] = useState<User | null>(null)
   const [progress, setProgress] = useState<SyncProgress | null>(null)
   const [result, setResult] = useState<SyncResult | null>(null)
@@ -170,13 +172,13 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
         <div className='flex min-w-40 flex-1 flex-col gap-0.5'>
           <h2 className='text-lg font-semibold'>Save no PokeHub</h2>
           {user
-            ? <SyncStatus progress={progress} outcome={outcome} isRunning={isRunning} lastBackupUtc={backups.data?.[0]?.uploadedOnUtc ?? null} />
+            ? <SyncStatus progress={progress} outcome={outcome} isRunning={isRunning} isElsewhere={isElsewhere} lastBackupUtc={backups.data?.[0]?.uploadedOnUtc ?? null} />
             : <p className='text-sm text-muted-foreground'>Conecte o jogo para sincronizar seu save.</p>}
         </div>
 
         {user
           ? (
-            <Button onClick={handleSync} disabled={progress !== null}>
+            <Button onClick={handleSync} disabled={progress !== null || isElsewhere}>
               <RefreshCw className={progress ? 'size-4 animate-spin' : 'size-4'} />
               Sincronizar agora
             </Button>
@@ -219,7 +221,7 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
         </div>
       )}
 
-      {user && <SaveTools emulator={emulator} isRunning={isRunning} />}
+      {user && <SaveTools emulator={emulator} isRunning={isRunning} isElsewhere={isElsewhere} />}
     </section>
   )
 }

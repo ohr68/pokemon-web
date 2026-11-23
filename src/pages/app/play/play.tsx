@@ -171,7 +171,9 @@ function GamePage ({ game }: { game: GameDetails }) {
                     ? (isAdmin ? 'Envie a ROM na página do jogo para jogar.' : 'Este jogo ainda não tem ROM.')
                     : download !== null
                       ? `Baixando a ROM... ${Math.round(download * 100)}%`
-                      : status === 'error' ? 'O emulador parou. Recarregue a página.' : null}
+                      : status === 'busy'
+                        ? 'Este jogo já está aberto em outra aba. Feche-a para jogar aqui.'
+                        : status === 'error' ? 'O emulador parou. Recarregue a página.' : null}
                   onStart={handleStart}
                 />
               )}
@@ -202,7 +204,7 @@ function GamePage ({ game }: { game: GameDetails }) {
           </footer>
         </section>
 
-        {rom?.info.isFireRed && <FireRedSync emulator={emulator} isRunning={isRunning} />}
+        {rom?.info.isFireRed && <FireRedSync emulator={emulator} isRunning={isRunning} isElsewhere={status === 'busy'} />}
 
         {game.screenshotUrls.length > 0 && (
           <div className='flex gap-3 overflow-x-auto pb-1'>

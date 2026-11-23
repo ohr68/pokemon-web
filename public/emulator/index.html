@@ -133,10 +133,51 @@
       }
     })
 
-    window.addEventListener('message', (event) => {
-      if (event.origin !== window.location.origin || event.data?.type !== 'load' || window.EJS_gameUrl) return
+    // All tabs share one save in IndexedDB, and each running game rewrites it on every flush, so
+    // a second one would overwrite the first with its older copy. Only the tab holding this lock
+    // loads the game. The browser releases it when the tab closes, crashes or leaves the page,
+    // and a tab that was waiting then loads the save as it stands. Browsers without Web Locks
+    // (a plain http address that isn't localhost) run without the guard.
+    function whenGameIsFree (gameName, run) {
+      if (!navigator.locks) {
+        run()
+        return
+      }
 
+      const lockName = `pokehub-game-${gameName}`
+      const holdForever = () => new Promise(() => {})
+
+      navigator.locks.request(lockName, { ifAvailable: true }, (lock) => {
+        if (lock) {
+          run()
+          return holdForever()
+        }
+
+        notify({ type: 'busy' })
+        navigator.locks.request(lockName, () => {
+          notify({ type: 'free' })
+          run()
+          return holdForever()
+        }).catch(() => {
+          // This page is going away.
+        })
+      }).catch(() => {
+        // The lock is only a guard: without it the game still has to run.
+        run()
+      })
+    }
+
+    let loadRequested = false
+
+    window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin || event.data?.type !== 'load' || loadRequested) return
+
+      loadRequested = true
       const { rom, gameName } = event.data
+      whenGameIsFree(gameName, () => loadGame(rom, gameName))
+    })
+
+    function loadGame (rom, gameName) {
       const romUrl = URL.createObjectURL(new Blob([rom], { type: 'application/octet-stream' }))
 
       window.EJS_player = '#game'
@@ -169,7 +210,7 @@
       loader.src = `${EMULATORJS_DATA}loader.js`
       loader.onerror = () => notify({ type: 'error', message: 'Could not load the emulator. Check your connection.' })
       document.body.append(loader)
-    })
+    }
 
     notify({ type: 'ready' })
   </script>

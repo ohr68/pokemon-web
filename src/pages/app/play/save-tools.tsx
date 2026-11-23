@@ -24,11 +24,12 @@ const ON_OPEN_WINDOW_MS = 10_000
 export interface SaveToolsProps {
   emulator: RefObject<GbaEmulatorHandle | null>
   isRunning: boolean
+  isElsewhere: boolean
 }
 
 // Everything that moves data in or out of the save, one tab each. Tabs stay mounted while
 // hidden, so a half-picked PC box, a receipt or a confirmation is still there on return.
-export function SaveTools ({ emulator, isRunning }: SaveToolsProps) {
+export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps) {
   const queryClient = useQueryClient()
   const deliveries = useQuery({ queryKey: deliveriesQueryKey, queryFn: getAwaitingDelivery })
   const items = useQuery({ queryKey: awaitingItemsKey, queryFn: fetchAwaitingItems })
@@ -96,7 +97,7 @@ export function SaveTools ({ emulator, isRunning }: SaveToolsProps) {
               <p><strong>{describeWaiting(pokemonCount, itemCount)}</strong> para entrar no jogo.</p>
               {isRunning
                 ? warning && <RestartWarning {...warning} />
-                : <p className='text-xs text-muted-foreground'>Entram sozinhos quando você iniciar o jogo.</p>}
+                : <p className='text-xs text-muted-foreground'>{isElsewhere ? 'Aplique na aba onde o jogo está aberto.' : 'Entram sozinhos quando você iniciar o jogo.'}</p>}
             </div>
           </div>
 
