@@ -31,11 +31,31 @@
     // and writing it would replace the real save in browser storage.
     let gameStarted = false
 
+    // The save as of the last flush, to tell the app when the game wrote a new one. Compared
+    // here because every read through the core rewrites the whole file to IndexedDB, even when
+    // nothing changed: the flush below is the only such write this detection needs.
+    let lastFlushed = null
+
+    function noticeSaveChange (gameManager) {
+      const save = gameManager.getSaveFile(false)
+      if (!save || save.length === 0) return
+
+      const unchanged = lastFlushed?.length === save.length && save.every((byte, i) => byte === lastFlushed[i])
+      if (unchanged) return
+
+      lastFlushed = save
+      notify({ type: 'saveChanged' })
+    }
+
     window.flushSave = function flushSave () {
       if (!gameStarted) return
 
       try {
-        window.EJS_emulator?.gameManager?.saveSaveFiles()
+        const gameManager = window.EJS_emulator?.gameManager
+        if (!gameManager) return
+
+        gameManager.saveSaveFiles()
+        noticeSaveChange(gameManager)
       } catch {
         // The emulator is shutting down: nothing to save.
       }

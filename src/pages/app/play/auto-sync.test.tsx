@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RefObject } from 'react'
 import { holdSave, isSaveBusy } from '@/lib/gen3/save-lock.ts'
@@ -10,17 +10,29 @@ vi.mock('@/lib/gen3/save-reader.ts', () => ({
   findLatestSlot: (save: ArrayBuffer) => (new Uint8Array(save)[0] === 0xFF ? null : {})
 }))
 
-const FIVE_MINUTES = 5 * 60_000
 const SETTLE = 3_000
+const BUSY_RETRY = 5_000
+const FAILURE_RETRY = 60_000
 const bytes = (value: number) => new Uint8Array([value, 1, 2]).buffer
 
 const storage = new Map<string, string>()
 
 function setup (getSave: () => Promise<ArrayBuffer>, isRunning = true) {
   const onSync = vi.fn().mockResolvedValue(undefined)
-  const emulator = { current: { getSave } } as unknown as RefObject<GbaEmulatorHandle | null>
+  const listeners = new Set<() => void>()
+  const emulator = {
+    current: {
+      getSave,
+      onSaveChanged: (listener: () => void) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      }
+    }
+  } as unknown as RefObject<GbaEmulatorHandle | null>
+
   render(<AutoSync emulator={emulator} userId='u' isRunning={isRunning} onSync={onSync} />)
-  return onSync
+
+  return { onSync, listeners, gameSaved: () => listeners.forEach((listener) => listener()) }
 }
 
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
@@ -29,7 +41,6 @@ describe('AutoSync', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     storage.clear()
-    storage.set('firered.autoSyncMinutes.u', '5')
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value)
@@ -41,39 +52,72 @@ describe('AutoSync', () => {
     vi.unstubAllGlobals()
   })
 
-  it('syncs a new save once, then skips it until it changes', async () => {
-    let save = bytes(1)
-    const onSync = setup(() => Promise.resolve(save))
+  it('is on by default and syncs the save the game opened with', async () => {
+    const { onSync } = setup(() => Promise.resolve(bytes(1)))
 
-    await advance(FIVE_MINUTES + SETTLE)
+    await advance(SETTLE)
     expect(onSync).toHaveBeenCalledTimes(1)
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
+  })
 
-    await advance(FIVE_MINUTES + SETTLE)
+  it('syncs when the game saves, and skips a notice with nothing new', async () => {
+    let save = bytes(1)
+    const { onSync, gameSaved } = setup(() => Promise.resolve(save))
+    await advance(SETTLE)
+
+    gameSaved()
+    await advance(SETTLE)
     expect(onSync).toHaveBeenCalledTimes(1)
 
     save = bytes(2)
-    await advance(FIVE_MINUTES + SETTLE)
+    gameSaved()
+    await advance(SETTLE)
     expect(onSync).toHaveBeenCalledTimes(2)
   })
 
-  it('waits when the save is still being written', async () => {
-    let value = 0
-    const onSync = setup(() => Promise.resolve(bytes(++value)))
+  it('reads the save only when told it changed', async () => {
+    const getSave = vi.fn(() => Promise.resolve(bytes(1)))
+    setup(getSave)
+    await advance(SETTLE)
+    const reads = getSave.mock.calls.length
 
-    await advance(FIVE_MINUTES + SETTLE)
+    await advance(10 * 60_000)
+    expect(getSave).toHaveBeenCalledTimes(reads)
+  })
+
+  it('waits while the save is still being written', async () => {
+    let value = 0
+    const { onSync } = setup(() => Promise.resolve(bytes(++value)))
+
+    await advance(SETTLE)
     expect(onSync).not.toHaveBeenCalled()
   })
 
-  it('waits while something else is using the save', async () => {
+  it('tries again after something else was using the save', async () => {
     const release = holdSave()
-    const onSync = setup(() => Promise.resolve(bytes(1)))
+    const { onSync } = setup(() => Promise.resolve(bytes(1)))
 
-    await advance(FIVE_MINUTES + SETTLE)
+    await advance(SETTLE)
     expect(onSync).not.toHaveBeenCalled()
 
     release()
-    await advance(FIVE_MINUTES + SETTLE)
+    await advance(BUSY_RETRY + SETTLE)
     expect(onSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks again for a save noticed during a sync', async () => {
+    let save = bytes(1)
+    const { onSync, gameSaved } = setup(() => Promise.resolve(save))
+
+    await advance(SETTLE / 2)
+    gameSaved()
+    await advance(SETTLE / 2)
+    expect(onSync).toHaveBeenCalledTimes(1)
+
+    save = bytes(2)
+    gameSaved()
+    await advance(SETTLE)
+    expect(onSync).toHaveBeenCalledTimes(2)
   })
 
   it('holds the save while it reads it again, so a transfer waits for the sync', async () => {
@@ -84,37 +128,68 @@ describe('AutoSync', () => {
       return Promise.resolve(bytes(1))
     })
 
-    await advance(FIVE_MINUTES + SETTLE)
+    await advance(SETTLE)
     expect(busyDuringSecondRead).toBe(true)
     expect(isSaveBusy()).toBe(false)
   })
 
   it('treats a blank save as no save, not a failure', async () => {
-    const onSync = setup(() => Promise.resolve(new Uint8Array([0xFF, 0xFF, 0xFF]).buffer))
+    const { onSync } = setup(() => Promise.resolve(new Uint8Array([0xFF, 0xFF, 0xFF]).buffer))
 
-    await advance(FIVE_MINUTES + SETTLE)
+    await advance(SETTLE)
     expect(onSync).not.toHaveBeenCalled()
+    expect(screen.getByText('Este navegador ainda não tem um save do jogo.')).toBeTruthy()
+  })
+
+  it('treats a game with no save file as no save, and does not retry', async () => {
+    const getSave = vi.fn(() => Promise.reject(new Error('The game has no save yet. Save in the game first.')))
+    setup(getSave)
+
+    await advance(FAILURE_RETRY)
+    expect(getSave).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Este navegador ainda não tem um save do jogo.')).toBeTruthy()
   })
 
   it('does nothing while the game is closed', async () => {
     const getSave = vi.fn(() => Promise.resolve(bytes(1)))
-    const onSync = setup(getSave, false)
+    const { onSync, listeners } = setup(getSave, false)
 
-    await advance(FIVE_MINUTES * 2)
+    await advance(FAILURE_RETRY)
+    expect(listeners.size).toBe(0)
     expect(getSave).not.toHaveBeenCalled()
     expect(onSync).not.toHaveBeenCalled()
     expect(screen.getByText('Só roda com o jogo aberto.')).toBeTruthy()
   })
 
-  it('shows a failure and tries again on the next turn', async () => {
-    const getSave = vi.fn().mockRejectedValueOnce(new Error('sem save')).mockResolvedValue(bytes(1))
-    const onSync = setup(getSave)
+  it('stops when turned off, and remembers it', async () => {
+    const getSave = vi.fn(() => Promise.resolve(bytes(1)))
+    const { listeners } = setup(getSave)
+    await advance(SETTLE)
 
-    await advance(FIVE_MINUTES)
-    expect(screen.getByText(/Falhou às .*sem save/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox'))
+    await advance(0)
 
-    await advance(FIVE_MINUTES + SETTLE)
+    expect(listeners.size).toBe(0)
+    expect(storage.get('firered.autoSync.u')).toBe('off')
+  })
+
+  it('starts off when the player turned it off before', async () => {
+    storage.set('firered.autoSync.u', 'off')
+    const getSave = vi.fn(() => Promise.resolve(bytes(1)))
+    setup(getSave)
+
+    await advance(SETTLE)
+    expect(getSave).not.toHaveBeenCalled()
+  })
+
+  it('shows a failure and tries again', async () => {
+    const getSave = vi.fn().mockRejectedValueOnce(new Error('sem rede')).mockResolvedValue(bytes(1))
+    const { onSync } = setup(getSave)
+
+    await advance(0)
+    expect(screen.getByText(/Falhou às .*sem rede/)).toBeTruthy()
+
+    await advance(FAILURE_RETRY + SETTLE)
     expect(onSync).toHaveBeenCalledTimes(1)
   })
 })

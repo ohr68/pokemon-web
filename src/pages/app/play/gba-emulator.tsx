@@ -11,6 +11,9 @@ export interface GbaEmulatorHandle {
   getControls: () => Array<{ button: string, key: string }>
   // Replaces the game's save and restarts the game from it.
   restoreSave: (bytes: ArrayBuffer) => Promise<void>
+  // Calls back when the game has written a new save, noticed within about 15 seconds. Returns
+  // the function that stops listening.
+  onSaveChanged: (listener: () => void) => () => void
 }
 
 export type EmulatorStatus = 'loading' | 'loaded' | 'running' | 'error'
@@ -37,7 +40,7 @@ function keyName (keyCode: number): string {
 
 interface EmulatorMessage {
   source: 'pokehub-emulator'
-  type: 'ready' | 'loaded' | 'started' | 'error' | 'save' | 'restored'
+  type: 'ready' | 'loaded' | 'started' | 'error' | 'save' | 'restored' | 'saveChanged'
   message?: string
   requestId?: string
   bytes?: ArrayBuffer
@@ -54,6 +57,7 @@ export function GbaEmulator ({ rom, gameName, ref, onStatusChange, className }: 
   const [error, setError] = useState<string | null>(null)
   // Read by the handle, which outlives renders.
   const isRunning = useRef(false)
+  const saveListeners = useRef(new Set<() => void>())
 
   // A copy, so the stored ROM stays usable if the emulator restarts. Sent both when the
   // emulator page says it's ready and when the iframe finishes loading, in case the ready
@@ -126,6 +130,11 @@ export function GbaEmulator ({ rom, gameName, ref, onStatusChange, className }: 
     },
     restoreSave: async (bytes) => {
       await ask({ type: 'restoreSave', bytes }, 'restored')
+    },
+    onSaveChanged: (listener) => {
+      const listeners = saveListeners.current
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
     }
   }), [])
 
@@ -146,6 +155,8 @@ export function GbaEmulator ({ rom, gameName, ref, onStatusChange, className }: 
       } else if (event.data.type === 'started') {
         isRunning.current = true
         setStatus('running')
+      } else if (event.data.type === 'saveChanged') {
+        saveListeners.current.forEach((listener) => listener())
       } else if (event.data.type === 'error') {
         setStatus('error')
         setError(event.data.message ?? 'The emulator stopped.')
