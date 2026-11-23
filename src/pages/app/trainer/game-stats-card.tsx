@@ -34,11 +34,11 @@ export function GameStatsCard ({ game }: { game: PlayerGameStats }) {
         <Headline label='Pokédex: capturados' value={game.pokedexOwned.toLocaleString()} />
       </div>
 
-      <dl className='grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-3'>
+      <dl className='grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm min-[480px]:grid-cols-2 md:grid-cols-3'>
         {counters.map(([name, label]) => (
-          <div key={name} className='flex justify-between gap-2'>
-            <dt className='text-muted-foreground'>{label}</dt>
-            <dd className='font-medium tabular-nums'>{game.counters[name].toLocaleString()}</dd>
+          <div key={name} className='flex min-w-0 justify-between gap-2'>
+            <dt className='min-w-0 text-muted-foreground'>{label}</dt>
+            <dd className='shrink-0 font-medium tabular-nums'>{game.counters[name].toLocaleString()}</dd>
           </div>
         ))}
       </dl>

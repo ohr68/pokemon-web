@@ -9,6 +9,11 @@ export async function fetchMe (): Promise<Trainer> {
   return response.data
 }
 
+// Empty removes the picture.
+export async function setMyAvatar (pokemonId: string | null) {
+  await pokehubApi.put('pokedex/me/avatar', { pokemonId })
+}
+
 export async function fetchMyPokemon (): Promise<OwnedPokemon[]> {
   const response = await pokehubApi.get<OwnedPokemon[]>('pokedex/me/pokemon')
 

@@ -21,6 +21,10 @@ export interface Trainer {
   // Public code other trainers use to find this one: ABCD-EFGH
   code: string
   starterSpeciesId: number | null
+  // The Pokémon shown as the trainer's picture, while they own it.
+  avatarPokemonId: string | null
+  avatarSpeciesId: number | null
+  avatarIsShiny: boolean | null
 }
 
 export interface TrainerShowcase {

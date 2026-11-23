@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { CoinReason } from '@/api/pokehub/economy.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { CoinAmount } from '@/components/coin-amount.tsx'
+import { AnimatedCoinAmount } from '@/components/rewards/animated-coin-amount.tsx'
 import { useWallet } from '@/hooks/use-wallet.ts'
 import { cn } from '@/lib/utils.ts'
 
@@ -25,7 +25,7 @@ export function WalletCard () {
     <section className='flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:gap-6'>
       <div className='flex flex-col gap-2 sm:w-64 sm:shrink-0'>
         <span className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>Moedas</span>
-        <CoinAmount amount={data.balance} className='text-3xl' />
+        <AnimatedCoinAmount amount={data.balance} className='text-3xl' />
         <Button asChild variant='outline' size='sm' className='self-start'>
           <Link to='/shop'>Ir à loja</Link>
         </Button>

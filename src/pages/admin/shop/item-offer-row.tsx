@@ -36,7 +36,7 @@ export function ItemOfferRow ({ offer }: { offer: ItemOffer }) {
         <span className='font-semibold'>{offer.itemName} × {offer.quantity}</span>
         <CoinAmount amount={offer.price} className='text-sm' />
       </div>
-      <div className='flex items-end gap-2'>
+      <div className='flex w-full flex-wrap items-end gap-2 sm:w-auto'>
         <div className='flex flex-col gap-1'>
           <Label className='text-xs'>Preço</Label>
           <Input type='number' min={1} className='w-24' value={price} onChange={(e) => setPrice(Number(e.target.value))} />

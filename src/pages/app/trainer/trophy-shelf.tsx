@@ -23,7 +23,7 @@ export function TrophyShelf () {
         <span className='text-sm text-muted-foreground'>{earnedCount} de {data.length}</span>
       </div>
 
-      <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+      <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3'>
         {order(data).map((trophy) => <TrophyCard key={trophy.code} trophy={trophy} />)}
       </div>
     </section>

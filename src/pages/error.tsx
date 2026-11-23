@@ -12,12 +12,12 @@ export function Error () {
         name='pizza.shop'
         type='user'
       />
-      <div className='flex h-screen flex-col items-center justify-center gap-2'>
+      <div className='flex min-h-screen flex-col items-center justify-center gap-2 px-4 text-center'>
         <h1 className='text-4xl font-bold'>Whoops, algo aconteceu...</h1>
         <p className='text-accent-foreground'>
           Um erro aconteceu na aplicação, abaixo você encontra mais detalhes:
         </p>
-        <pre>{error?.message || JSON.stringify(error)}</pre>
+        <pre className='max-w-full whitespace-pre-wrap [overflow-wrap:anywhere]'>{error?.message || JSON.stringify(error)}</pre>
         <p className='text-accent-foreground'>
           Voltar para o{' '}
           <Link to='/' className='text-sky-600 dark:text-sky-400'>

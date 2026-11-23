@@ -1,5 +1,6 @@
 import { ArrowLeftRight, Award, Egg, Sparkle, Sparkles, Star, TrendingUp } from 'lucide-react'
 import type { XpReason } from '@/api/pokehub/progression.ts'
+import { XpBar } from '@/components/account/xp-bar.tsx'
 import { useTrainerLevel } from '@/hooks/use-trainer-level.ts'
 
 const REASONS: Record<XpReason, { label: string, icon: typeof Star }> = {
@@ -19,7 +20,6 @@ export function TrainerLevelCard () {
   if (!data) return null
 
   const isMax = data.xpForNextLevel === null
-  const share = isMax ? 1 : data.xpIntoLevel / data.xpForNextLevel!
 
   return (
     <section className='flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:gap-6'>
@@ -35,9 +35,7 @@ export function TrainerLevelCard () {
               {isMax ? `${data.totalXp} XP` : `${data.xpIntoLevel} / ${data.xpForNextLevel} XP`}
             </span>
           </div>
-          <div className='h-2.5 overflow-hidden rounded-full bg-muted'>
-            <div className='h-full rounded-full bg-primary transition-[width] duration-700' style={{ width: `${share * 100}%` }} />
-          </div>
+          <XpBar level={data} className='h-2.5' />
           <span className='text-xs text-muted-foreground'>
             {isMax ? 'Nível máximo!' : `Faltam ${data.xpForNextLevel! - data.xpIntoLevel} XP para o nível ${data.level + 1}`}
           </span>

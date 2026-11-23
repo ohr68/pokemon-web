@@ -6,6 +6,7 @@ import { isAxiosError } from 'axios'
 import { Header } from '@/components/header'
 import { LoginScreen } from '@/components/login-screen.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
+import { TrophyNotifications } from '@/components/rewards/trophy-notifications.tsx'
 
 export function AppLayout () {
   const navigate = useNavigate()
@@ -47,6 +48,7 @@ export function AppLayout () {
   return (
     <div className='flex flex-col min-h-screen antialiased'>
       <Header />
+      <TrophyNotifications />
 
       <div className='flex flex-1 flex-col gap-4 p-4 pt-6 sm:p-8 sm:pt-6'>
         <Outlet />
