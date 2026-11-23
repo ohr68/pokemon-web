@@ -7,6 +7,9 @@ export interface FetchSpeciesPageParams {
   search?: string
   type?: string
   generation?: number
+  // A game's own Pokédex, or its National one.
+  game?: string
+  national?: boolean
 }
 
 export async function fetchSpeciesPage (params: FetchSpeciesPageParams): Promise<SpeciesPage> {

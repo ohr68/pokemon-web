@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { BackLink } from '@/components/back-link.tsx'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, BookOpen, Gamepad2, House, Sparkles } from 'lucide-react'
 import { fetchPokemonSpecies } from '@/api/fetch-pokemon-species.ts'
@@ -51,9 +52,9 @@ export function OwnedPokemonDetails () {
       <Seo title={pokemon.nickname ?? name} description='Como este Pokémon está em cada jogo' name='pokemon.app' type='user' />
 
       <div className='mx-auto flex w-full max-w-5xl flex-col gap-6'>
-        <Link to='/my-pokemon' className='flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground'>
+        <BackLink to='/my-pokemon' className='flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground'>
           <ArrowLeft className='size-4' /> Meus Pokémons
-        </Link>
+        </BackLink>
 
         <section className='grid overflow-hidden rounded-2xl border bg-card md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'>
           <div className={cn('relative isolate flex aspect-4/3 items-center justify-center overflow-hidden bg-gradient-to-b md:aspect-auto md:min-h-72', getTypeStyle(pokemon.primaryType).gradient)}>

@@ -1,7 +1,7 @@
-import { NavLink } from 'react-router-dom'
 import { ArrowLeftIcon } from 'lucide-react'
 import type { fetchPokemonByName } from '@/api/fetch-pokemon-by-name.ts'
 import type { fetchPokemonSpecies } from '@/api/fetch-pokemon-species.ts'
+import { BackLink } from '@/components/back-link.tsx'
 import { PokemonTypeBadge } from '@/components/pokemon/pokemon-type-badge.tsx'
 import { camelCase, cn, getFormattedNumber } from '@/lib/utils.ts'
 
@@ -23,9 +23,9 @@ export function PokemonDetailsHeader ({ pokemon, species, types }: PokemonDetail
 
   return (
     <div className='flex w-full items-center'>
-      <NavLink to='/'>
+      <BackLink to='/' aria-label='Voltar'>
         <ArrowLeftIcon />
-      </NavLink>
+      </BackLink>
       <div className='flex w-full flex-col items-center gap-2'>
         <div className='flex items-baseline gap-3'>
           <span className='font-semibold text-2xl'>{camelCase(pokemon?.name ?? 'Pokemon name')}</span>

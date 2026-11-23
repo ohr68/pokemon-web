@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Seo } from '@/components/seo.tsx'
+import { GameDexFilters } from '@/components/pokemon/game-dex-filters.tsx'
 import { PokemonCard } from '@/components/pokemon/pokemon-card.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { fetchSpeciesPage } from '@/api/pokehub/fetch-species-page.ts'
+import { useGameDexFilter } from '@/hooks/use-game-dex-filter.ts'
 import { useMyProgress } from '@/hooks/use-my-progress.ts'
 import { homeSprite } from '@/lib/sprites.ts'
 import type { Species } from '@/@types/pokehub.ts'
@@ -20,6 +22,9 @@ function toTypeSlots (species: Species): TypeSlot[] {
 
 export function Pokedex () {
   const loadMoreRef = useRef<HTMLDivElement | null>(null)
+  const filter = useGameDexFilter()
+  const { isNational } = filter
+  const game = filter.selected?.slug
 
   // One PokeHub request per 100 species, instead of one PokéAPI request per Pokémon.
   const {
@@ -29,9 +34,9 @@ export function Pokedex () {
     isFetchingNextPage,
     isLoading
   } = useInfiniteQuery({
-    queryKey: ['pokehub', 'species'],
+    queryKey: ['pokehub', 'species', game ?? 'all', isNational],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => fetchSpeciesPage({ page: pageParam, pageSize: PAGE_SIZE }),
+    queryFn: ({ pageParam }) => fetchSpeciesPage({ page: pageParam, pageSize: PAGE_SIZE, game, national: isNational || undefined }),
     getNextPageParam: (lastPage) =>
       lastPage.page * lastPage.pageSize < lastPage.totalCount ? lastPage.page + 1 : undefined
   })
@@ -64,6 +69,8 @@ export function Pokedex () {
         name='pokemon.app'
         type='user'
       />
+
+      <GameDexFilters filter={filter} total={data?.pages[0]?.totalCount} />
 
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
         {data?.pages.flatMap(page =>

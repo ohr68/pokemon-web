@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from 'react-oidc-context'
 import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
+import { GameDexFilters } from '@/components/pokemon/game-dex-filters.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { fetchMe, fetchMyPokemon, fetchMySaves } from '@/api/pokehub/trainer.ts'
+import { useFilteredByGameDex, useGameDexFilter } from '@/hooks/use-game-dex-filter.ts'
 import { useMyProgress } from '@/hooks/use-my-progress.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { OwnedPokemonCard } from './owned-pokemon-card.tsx'
@@ -39,6 +41,8 @@ export function MyPokemon () {
   })
 
   const progress = useMyProgress()
+  const filter = useGameDexFilter()
+  const shown = useFilteredByGameDex(pokemon.data, filter)
 
   if (auth.isLoading || (auth.isAuthenticated && trainer.isLoading)) {
     return <PageLoading />
@@ -75,7 +79,9 @@ export function MyPokemon () {
           <>
             {progress.data && <PokedexProgress progress={progress.data} />}
 
-            {pokemon.isLoading && <PageLoading />}
+            {(pokemon.data?.length ?? 0) > 0 && <GameDexFilters filter={filter} total={shown.items?.length} />}
+
+            {(pokemon.isLoading || shown.isLoading) && <PageLoading />}
 
             {pokemon.data?.length === 0 && (
               <p className='rounded-xl border p-6 text-center text-muted-foreground'>
@@ -83,8 +89,14 @@ export function MyPokemon () {
               </p>
             )}
 
+            {(pokemon.data?.length ?? 0) > 0 && shown.items?.length === 0 && filter.selected && (
+              <p className='rounded-xl border p-6 text-center text-muted-foreground'>
+                Nenhum dos seus Pokémon está nesta Pokédex de {filter.selected.name}.
+              </p>
+            )}
+
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
-              {pokemon.data?.map((owned) => <OwnedPokemonCard key={owned.id} pokemon={owned} saves={saves.data ?? []} />)}
+              {shown.items?.map((owned) => <OwnedPokemonCard key={owned.id} pokemon={owned} saves={saves.data ?? []} />)}
             </div>
           </>
         )}
