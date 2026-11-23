@@ -100,6 +100,8 @@ export interface Save {
   gameName: string
   createdOnUtc: string
   pokemonCount: number
+  // The last National Dex number in its game; null when it takes any Pokémon.
+  maxSpeciesId: number | null
 }
 
 export interface PokedexProgress {

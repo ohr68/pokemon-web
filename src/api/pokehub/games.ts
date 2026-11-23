@@ -50,6 +50,8 @@ export interface ManagedGame {
   clientId: string
   isActive: boolean
   rateLimitPerMinute: number
+  // The last National Dex number in the game; null when it takes any Pokémon.
+  maxSpeciesId: number | null
   webhookUrl: string | null
   webhookSecret: string | null
   files: ManagedGameFile[]
@@ -116,7 +118,7 @@ export async function registerGame (input: RegisterGameInput): Promise<{ id: str
   return (await pokehubApi.post<{ id: string, clientId: string }>('games', input)).data
 }
 
-export async function updateGame (gameId: string, input: { name: string, description: string | null, rateLimitPerMinute: number }) {
+export async function updateGame (gameId: string, input: { name: string, description: string | null, rateLimitPerMinute: number, maxSpeciesId: number | null }) {
   await pokehubApi.put(`games/${gameId}`, input)
 }
 

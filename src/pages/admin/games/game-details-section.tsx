@@ -8,17 +8,21 @@ import { updateGame, type ManagedGame } from '@/api/pokehub/games.ts'
 import { AdminSection } from './admin-section.tsx'
 import { failed } from './use-game.ts'
 
+// Where each generation ends in the National Dex.
+const GENERATIONS = [151, 251, 386, 493, 649, 721, 809, 905, 1025]
+
 export function GameDetailsSection ({ game, onSaved }: { game: ManagedGame, onSaved: () => void }) {
   const [name, setName] = useState(game.name)
   const [description, setDescription] = useState(game.description ?? '')
   const [rateLimit, setRateLimit] = useState(game.rateLimitPerMinute)
+  const [maxSpeciesId, setMaxSpeciesId] = useState(game.maxSpeciesId)
   const [isSaving, setIsSaving] = useState(false)
 
   async function handleSubmit (event: FormEvent) {
     event.preventDefault()
     setIsSaving(true)
     try {
-      await updateGame(game.id, { name: name.trim(), description: description.trim() || null, rateLimitPerMinute: rateLimit })
+      await updateGame(game.id, { name: name.trim(), description: description.trim() || null, rateLimitPerMinute: rateLimit, maxSpeciesId })
       toast.success('Detalhes salvos.')
       await onSaved()
     } catch (error) {
@@ -47,6 +51,22 @@ export function GameDetailsSection ({ game, onSaved }: { game: ManagedGame, onSa
         <div className='flex flex-col gap-1.5'>
           <Label htmlFor='description'>Descrição</Label>
           <Textarea id='description' maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        <div className='flex flex-col gap-1.5'>
+          <Label htmlFor='max-species'>Pokémon neste jogo</Label>
+          <select
+            id='max-species'
+            value={maxSpeciesId ?? ''}
+            onChange={(e) => setMaxSpeciesId(e.target.value === '' ? null : Number(e.target.value))}
+            className='h-9 w-full max-w-xs rounded-md border border-input bg-background px-2 text-sm'
+          >
+            <option value=''>Todos</option>
+            {(maxSpeciesId !== null && !GENERATIONS.includes(maxSpeciesId)) && <option value={maxSpeciesId}>Até #{maxSpeciesId}</option>}
+            {GENERATIONS.map((last, index) => (
+              <option key={last} value={last}>Até a geração {index + 1} (#{last})</option>
+            ))}
+          </select>
+          <span className='text-xs text-muted-foreground'>Pokémon fora desse limite não podem ser enviados a este jogo.</span>
         </div>
         <div><Button type='submit' disabled={isSaving}>{isSaving ? 'Salvando...' : 'Salvar'}</Button></div>
       </form>

@@ -48,11 +48,20 @@ export function MovePokemonMenu ({ pokemon, speciesName, saves }: MovePokemonMen
       <DropdownMenuContent>
         <DropdownMenuLabel>Move {pokemon.nickname ?? speciesName} to</DropdownMenuLabel>
         {isInHub
-          ? saves.map((save) => (
-            <DropdownMenuItem key={save.id} onClick={() => move.mutate({ pokemonId: pokemon.id, saveId: save.id })}>
-              <Gamepad2 className='size-4' /> {save.gameName}
-            </DropdownMenuItem>
-          ))
+          ? saves.map((save) => {
+            const existsInGame = save.maxSpeciesId === null || pokemon.speciesId <= save.maxSpeciesId
+
+            return (
+              <DropdownMenuItem
+                key={save.id}
+                disabled={!existsInGame}
+                onClick={() => move.mutate({ pokemonId: pokemon.id, saveId: save.id })}
+              >
+                <Gamepad2 className='size-4' /> {save.gameName}
+                {!existsInGame && <span className='ml-auto pl-3 text-xs'>Not in this game</span>}
+              </DropdownMenuItem>
+            )
+          })
           : (
             <DropdownMenuItem onClick={() => move.mutate({ pokemonId: pokemon.id, saveId: null })}>
               <House className='size-4' /> PokeHub hub
