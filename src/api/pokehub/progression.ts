@@ -67,6 +67,13 @@ export interface Trophy {
   progress: number
   target: number
   earnedOnUtc: string | null
+  // The game a per-game or game-specific trophy belongs to.
+  gameId?: string | null
+  gameName?: string | null
+  // It rewards what the trainer did across their games.
+  isCrossGame?: boolean
+  // A hand-made goal, for one game or for the hub.
+  isSpecific?: boolean
 }
 
 export async function fetchMyTrophies (): Promise<Trophy[]> {

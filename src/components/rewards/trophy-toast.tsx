@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { Trophy as TrophyIcon, X } from 'lucide-react'
 import type { Trophy, TrophyTier } from '@/api/pokehub/progression.ts'
+import { trophyPlace } from '@/lib/trophy-groups.ts'
 import { cn } from '@/lib/utils.ts'
 
 const TIERS: Record<TrophyTier, { label: string, icon: string, ring: string }> = {
@@ -16,6 +17,7 @@ export interface TrophyToastProps {
 
 export function TrophyToast ({ trophy, onClose }: TrophyToastProps) {
   const tier = TIERS[trophy.tier]
+  const place = trophyPlace(trophy)
 
   return (
     <div role='status' className='relative flex w-[min(22rem,calc(100vw-2rem))] items-center gap-3 overflow-hidden rounded-xl border bg-card p-3 pr-8 text-card-foreground shadow-xl'>
@@ -33,7 +35,8 @@ export function TrophyToast ({ trophy, onClose }: TrophyToastProps) {
           Troféu desbloqueado · {tier.label}
         </span>
         <span className='truncate font-semibold'>{trophy.name}</span>
-        <span className='truncate text-xs text-muted-foreground'>{trophy.description}</span>
+        {place && <span className='truncate text-xs font-medium text-primary'>{place}</span>}
+        <span className='line-clamp-2 text-xs text-muted-foreground'>{trophy.description}</span>
       </span>
 
       <button type='button' aria-label='Fechar' onClick={onClose} className='absolute right-2 top-2 text-muted-foreground hover:text-foreground'>

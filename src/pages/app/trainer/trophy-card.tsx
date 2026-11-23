@@ -21,12 +21,12 @@ export function TrophyCard ({ trophy }: { trophy: Trophy }) {
       </span>
       <div className='flex min-w-0 flex-1 flex-col gap-1'>
         <div className='flex items-baseline justify-between gap-2'>
-          <span className='truncate font-semibold'>{trophy.name}</span>
+          <span className='min-w-0 font-semibold leading-tight'>{trophy.name}</span>
           <span className={cn('shrink-0 text-[0.65rem] font-semibold uppercase tracking-wider', isEarned ? tier.icon : 'text-muted-foreground')}>
             {tier.label}
           </span>
         </div>
-        <span className='truncate text-xs text-muted-foreground'>{trophy.description}</span>
+        <span className='line-clamp-2 text-xs text-muted-foreground'>{trophy.description}</span>
         {isEarned
           ? <span className='text-xs text-muted-foreground'>Conquistado em {new Date(trophy.earnedOnUtc!).toLocaleDateString()}</span>
           : (
