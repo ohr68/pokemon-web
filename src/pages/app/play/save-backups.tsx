@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { backUpSave, downloadBackup, listBackups, type SaveFileBackup } from '@/lib/gen3/firered-sync.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
 import { downloadFile } from '@/lib/gen3/save-import.ts'
-import { holdSave } from '@/lib/gen3/save-lock.ts'
+import { waitForSave } from '@/lib/gen3/save-lock.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 
@@ -28,7 +28,7 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
 
     // Started right away, inside the click, so the browser allows the game's sound.
     const started = emulator.current.start()
-    const release = holdSave()
+    const release = await waitForSave()
     setIsRestoring(true)
 
     try {

@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RefObject } from 'react'
-import { holdSave } from '@/lib/gen3/save-lock.ts'
+import { holdSave, isSaveBusy } from '@/lib/gen3/save-lock.ts'
 import { AutoSync } from './auto-sync.tsx'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 
@@ -74,6 +74,19 @@ describe('AutoSync', () => {
     release()
     await advance(FIVE_MINUTES + SETTLE)
     expect(onSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds the save while it reads it again, so a transfer waits for the sync', async () => {
+    let busyDuringSecondRead: boolean | null = null
+    let reads = 0
+    setup(() => {
+      if (++reads === 2) busyDuringSecondRead = isSaveBusy()
+      return Promise.resolve(bytes(1))
+    })
+
+    await advance(FIVE_MINUTES + SETTLE)
+    expect(busyDuringSecondRead).toBe(true)
+    expect(isSaveBusy()).toBe(false)
   })
 
   it('treats a blank save as no save, not a failure', async () => {

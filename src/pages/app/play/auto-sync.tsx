@@ -59,11 +59,14 @@ export function AutoSync ({ emulator, userId, isRunning, onSync }: AutoSyncProps
         await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
         if (cancelled || isSaveBusy() || !emulator.current) return
 
-        const settled = await emulator.current.getSave()
-        if (!sameBytes(save, settled)) return
-
+        // Held before reading again, so a transfer can't start between this read and the sync
+        // and leave it reporting the save from before the transfer.
         const release = holdSave()
+        let settled: ArrayBuffer
         try {
+          settled = await emulator.current.getSave()
+          if (!sameBytes(save, settled)) return
+
           await sync.current(settled)
         } finally {
           release()

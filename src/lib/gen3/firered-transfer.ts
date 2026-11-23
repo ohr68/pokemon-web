@@ -2,7 +2,9 @@
 // - deliveries: Pokémon moved into the FireRed save on PokeHub are written into free PC box
 //   slots of the game's own save;
 // - withdrawals: Pokémon the player picks from the PC boxes leave the game's save for the hub.
-// Both return the changed save; the caller loads it into the game.
+// Both return the changed save; the caller loads it into the game, then calls finishTransfer.
+// Until then the transfer stays noted in this browser (transfer-journal.ts), so one cut short
+// is settled the next time the save is read.
 
 import { fireRedApi } from '@/lib/firered-auth.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
@@ -10,6 +12,8 @@ import { catchKeyFor, levelFromExperience, nicknameFor, type Gen3Data, type Gen3
 import { encodePk3, PALLET_TOWN, personalityFor, randomIvs, type Pk3Move } from './pk3.ts'
 import { BOX_POKEMON_SIZE, Gen3SaveError, readGen3Save, type Gen3Pokemon, type Gen3Save } from './save-reader.ts'
 import { boxPosition, Gen3SaveWriter } from './save-writer.ts'
+import { beginTransfer, finishTransfer } from './transfer-journal.ts'
+import { isAxiosError } from 'axios'
 
 export interface AwaitingDelivery {
   id: string
@@ -96,9 +100,14 @@ export async function deliverToFireRed (saveFile: ArrayBuffer): Promise<Delivery
   }
 
   if (delivered.length > 0) {
-    await fireRedApi.post('game/save/deliveries', {
+    beginTransfer(save, {
+      kind: 'deliver',
       deliveries: delivered.map((d) => ({ pokemonId: d.pokemon.id, catchKey: d.catchKey }))
     })
+
+    await recordTransfer(save, fireRedApi.post('game/save/deliveries', {
+      deliveries: delivered.map((d) => ({ pokemonId: d.pokemon.id, catchKey: d.catchKey }))
+    }))
   }
 
   return {
@@ -137,7 +146,9 @@ export async function withdrawFromFireRed (saveFile: ArrayBuffer, catchKeys: str
     })
   }
 
-  await fireRedApi.post('game/save/withdrawals', {
+  beginTransfer(save, { kind: 'withdraw', catchKeys })
+
+  await recordTransfer(save, fireRedApi.post('game/save/withdrawals', {
     withdrawals: chosen.map(({ pokemon, species, level }) => ({
       catchKey: catchKeyFor(pokemon),
       speciesId: species.speciesId,
@@ -146,12 +157,23 @@ export async function withdrawFromFireRed (saveFile: ArrayBuffer, catchKeys: str
       dataFormat: PK3,
       data: toBase64(pokemon.raw)
     }))
-  })
+  }))
 
   const writer = new Gen3SaveWriter(saveFile)
   for (const { pokemon } of chosen) writer.setSlot(pokemon.boxSlot!, null)
 
   return writer.toArrayBuffer()
+}
+
+// PokeHub records all of a transfer or none of it, so one it refused (4xx) changed nothing and
+// needs no settling. Without an answer, or on a server error, it may have been recorded.
+async function recordTransfer<T> (save: Gen3Save, request: Promise<T>): Promise<T> {
+  try {
+    return await request
+  } catch (error) {
+    if (isAxiosError(error) && error.response && error.response.status < 500) finishTransfer(save)
+    throw error
+  }
 }
 
 /** Box Pokémon in the save, in PC order. */

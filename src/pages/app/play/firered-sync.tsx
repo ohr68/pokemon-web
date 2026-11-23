@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { fireRedUserManager, getFireRedUser } from '@/lib/firered-auth.ts'
 import { redeliverLeftGame, removeLeftGame, syncFireRedSave, type SyncProgress, type SyncResult } from '@/lib/gen3/firered-sync.ts'
 import { PokemonMini } from '@/components/pokemon/pokemon-mini.tsx'
-import { holdSave } from '@/lib/gen3/save-lock.ts'
+import { waitForSave } from '@/lib/gen3/save-lock.ts'
 import { Gen3SaveError } from '@/lib/gen3/save-reader.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
@@ -17,6 +17,7 @@ import { deliveriesQueryKey, FireRedTransfer } from './firered-transfer.tsx'
 import { AutoSync } from './auto-sync.tsx'
 import { FireRedItems } from './firered-items.tsx'
 import { SaveImportExport } from './save-import-export.tsx'
+import { settleTransfer } from './settle-transfer.ts'
 
 export interface FireRedSyncProps {
   emulator: RefObject<GbaEmulatorHandle | null>
@@ -30,6 +31,11 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
   const [result, setResult] = useState<SyncResult | null>(null)
   const [isRemoving, setIsRemoving] = useState(false)
   const queryClient = useQueryClient()
+
+  const refreshTransfers = useCallback(() => Promise.all([
+    queryClient.invalidateQueries({ queryKey: deliveriesQueryKey }),
+    queryClient.invalidateQueries({ queryKey: ['pokehub'] })
+  ]), [queryClient])
 
   useEffect(() => {
     // Renewed with its refresh token if it expired since the last visit.
@@ -53,14 +59,15 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
 
     // Started right away, inside the click, so the browser allows the game's sound.
     const started = emulator.current.start()
-    const release = holdSave()
 
     setResult(null)
     setProgress({ done: 0, total: 0 })
+    const release = await waitForSave()
 
     try {
       await started
       const save = await emulator.current.getSave()
+      if (await settleTransfer(save)) await refreshTransfers()
       setResult(await syncFireRedSave(save, setProgress))
       await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey })
     } catch (error) {
@@ -79,12 +86,38 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
     setProgress({ done: 0, total: 0 })
 
     try {
+      if (await settleTransfer(save)) await refreshTransfers()
       setResult(await syncFireRedSave(save, setProgress))
       await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey })
     } finally {
       setProgress(null)
     }
-  }, [queryClient])
+  }, [queryClient, refreshTransfers])
+
+  // A transfer cut short last time (the page closed mid-way) is settled as soon as the game
+  // runs, before the player can play on with a save PokeHub disagrees with.
+  useEffect(() => {
+    if (!user || !isRunning) return
+
+    let cancelled = false
+
+    async function settleOnStart () {
+      const release = await waitForSave()
+      try {
+        if (cancelled || !emulator.current) return
+        const save = await emulator.current.getSave()
+        if (await settleTransfer(save)) await refreshTransfers()
+      } catch {
+        // No save yet, or offline: the next sync or transfer tries again.
+      } finally {
+        release()
+      }
+    }
+
+    settleOnStart().catch(() => undefined)
+
+    return () => { cancelled = true }
+  }, [user, isRunning, emulator, refreshTransfers])
 
   // For an older save restored here: the Pokémon goes back in line to enter the game.
   async function handleRedeliver () {

@@ -14,13 +14,15 @@ import {
   type DeliveredPokemon,
   type DeliveryResult
 } from '@/lib/gen3/firered-transfer.ts'
-import { holdSave } from '@/lib/gen3/save-lock.ts'
+import { waitForSave } from '@/lib/gen3/save-lock.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
+import { finishTransfer } from '@/lib/gen3/transfer-journal.ts'
 import { boxPosition } from '@/lib/gen3/save-writer.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { camelCase, cn } from '@/lib/utils.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { saveBackupsQueryKey } from './save-backups.tsx'
+import { settleTransfer } from './settle-transfer.ts'
 
 export const deliveriesQueryKey = ['firered', 'deliveries']
 
@@ -40,8 +42,8 @@ export interface FireRedTransferProps {
 }
 
 // Moves Pokémon between the hub and the FireRed save, like Pokémon HOME. Both directions
-// change the game's save, so each one backs the save up on PokeHub first and then restarts
-// the game from the changed save.
+// change the game's save, so each one backs the save up on PokeHub before and after, and
+// restarts the game from the changed save.
 export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
   const queryClient = useQueryClient()
   const deliveries = useQuery({ queryKey: deliveriesQueryKey, queryFn: getAwaitingDelivery })
@@ -50,12 +52,26 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
   const [boxes, setBoxes] = useState<BoxPokemonChoice[] | null>(null)
   const [chosen, setChosen] = useState<Set<string>>(new Set())
 
-  // Reads the game's last in-game save and backs it up before anything changes it.
+  // Reads the game's last in-game save, settles any transfer cut short before, and backs the
+  // save up before anything changes it.
   async function readAndBackUp (): Promise<ArrayBuffer> {
     const save = await emulator.current!.getSave()
     readGen3Save(save)
+    if (await settleTransfer(save)) await refresh()
     await backUpSave(save)
     return save
+  }
+
+  // The changed save is in the game: the transfer is complete, and PokeHub keeps a copy right
+  // away instead of after the next sync. That copy failing doesn't undo the transfer.
+  async function finish (changed: ArrayBuffer, label: string) {
+    finishTransfer(readGen3Save(changed))
+
+    try {
+      await backUpSave(changed, label)
+    } catch {
+      toast.warning('A transferência deu certo, mas o backup do save novo falhou. Ele vai no próximo sync.')
+    }
   }
 
   async function refresh () {
@@ -71,13 +87,22 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
 
     // Started right away, inside the click, so the browser allows the game's sound.
     const started = emulator.current.start()
-    const release = holdSave()
     setIsWorking(true)
+    const release = await waitForSave()
     try {
       await started
       await action()
     } catch (error) {
       toast.error(getProblem(error)?.detail ?? (error instanceof Error ? error.message : 'Algo deu errado.'))
+
+      // A transfer recorded on PokeHub whose save didn't reach the game is settled right away
+      // against the save the game still has. If that fails too, it's retried on the next read.
+      try {
+        const current = await emulator.current?.getSave()
+        if (current) await settleTransfer(current)
+      } catch {
+        // Kept for next time.
+      }
     } finally {
       release()
       setIsWorking(false)
@@ -90,6 +115,7 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
 
     if (result.delivered.length > 0) {
       await emulator.current!.restoreSave(result.save)
+      await finish(result.save, 'Depois de uma entrega')
       toast.success(`${result.delivered.length} Pokémon no PC. O jogo reiniciou.`)
     }
 
@@ -121,6 +147,7 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
   const handleWithdraw = () => run(async () => {
     const changed = await withdrawFromFireRed(await readAndBackUp(), [...chosen])
     await emulator.current!.restoreSave(changed)
+    await finish(changed, 'Depois de enviar ao hub')
 
     toast.success(`${chosen.size} Pokémon foram para o hub do PokeHub. O jogo reiniciou.`)
     setBoxes(null)
