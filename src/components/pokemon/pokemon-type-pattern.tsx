@@ -37,7 +37,7 @@ export function PokemonTypePattern ({ types, scale = 1, className }: PokemonType
             x={(TILE / 2 - ICON) / 2}
             y={(TILE / 2 - ICON) / 2}
             size={ICON}
-            className={primary.iconColor}
+            className={primary.patternColor ?? primary.iconColor}
           />
           <SecondaryIcon
             x={TILE / 2 + (TILE / 2 - ICON) / 2}

@@ -24,6 +24,8 @@ export interface PokemonTypeStyle {
   icon: LucideIcon
   badge: string
   iconColor: string
+  // For a gradient too pale to show iconColor: the watermark on this type's own background.
+  patternColor?: string
   gradient: string
 }
 
@@ -128,6 +130,7 @@ export const pokemonTypes: Record<string, PokemonTypeStyle> = {
     icon: DragonTypeIcon,
     badge: 'bg-teal-600',
     iconColor: 'text-teal-300',
+    patternColor: 'text-teal-700',
     gradient: 'from-sky-100/60 to-emerald-400/90'
   },
   dark: {
