@@ -24,7 +24,8 @@ export interface PokemonTypeStyle {
   icon: LucideIcon
   badge: string
   iconColor: string
-  // For a gradient too pale to show iconColor: the watermark on this type's own background.
+  // For a background too pale to show iconColor: this type's watermark on its own gradient, or
+  // as the second type on another type's pale gradient.
   patternColor?: string
   gradient: string
 }
@@ -64,6 +65,7 @@ export const pokemonTypes: Record<string, PokemonTypeStyle> = {
     icon: FlyingTypeIcon,
     badge: 'bg-cyan-600',
     iconColor: 'text-cyan-300',
+    patternColor: 'text-cyan-700',
     gradient: 'from-sky-500/60 to-sky-200/90'
   },
   bug: {

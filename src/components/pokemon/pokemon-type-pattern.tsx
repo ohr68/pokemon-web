@@ -43,7 +43,7 @@ export function PokemonTypePattern ({ types, scale = 1, className }: PokemonType
             x={TILE / 2 + (TILE / 2 - ICON) / 2}
             y={TILE / 2 + (TILE / 2 - ICON) / 2}
             size={ICON}
-            className={secondary.iconColor}
+            className={primary.patternColor ? secondary.patternColor ?? secondary.iconColor : secondary.iconColor}
           />
         </pattern>
       </defs>
