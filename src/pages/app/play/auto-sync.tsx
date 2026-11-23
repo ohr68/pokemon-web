@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent, type RefObject } from 'react'
-import { Timer } from 'lucide-react'
 import { holdSave, isSaveBusy } from '@/lib/gen3/save-lock.ts'
 import { findLatestSlot } from '@/lib/gen3/save-reader.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
+import type { SyncOutcome } from './sync-status.tsx'
 
 // The game writes its save in several steps, so a change only counts once it holds still.
 const SETTLE_MS = 3_000
@@ -17,22 +17,20 @@ export interface AutoSyncProps {
   userId: string
   isRunning: boolean
   onSync: (save: ArrayBuffer) => Promise<void>
+  // The panel shows this, together with the player's own syncs.
+  onOutcome: (outcome: SyncOutcome) => void
 }
 
-type Outcome =
-  | { kind: 'synced', at: Date }
-  | { kind: 'no-save', at: Date }
-  | { kind: 'failed', at: Date, message: string }
-
 // Syncs shortly after each in-game save, while the game is open.
-export function AutoSync ({ emulator, userId, isRunning, onSync }: AutoSyncProps) {
+export function AutoSync ({ emulator, userId, isRunning, onSync, onOutcome }: AutoSyncProps) {
   const storageKey = `firered.autoSync.${userId}`
   const [isOn, setIsOn] = useState(() => readChoice(storageKey))
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
   const lastSynced = useRef<ArrayBuffer | null>(null)
   const sync = useRef(onSync)
+  const report = useRef(onOutcome)
 
   useEffect(() => { sync.current = onSync }, [onSync])
+  useEffect(() => { report.current = onOutcome }, [onOutcome])
 
   useEffect(() => {
     const game = emulator.current
@@ -59,7 +57,7 @@ export function AutoSync ({ emulator, userId, isRunning, onSync }: AutoSyncProps
 
         // A game never saved in this browser: nothing to sync, and not an error.
         if (!findLatestSlot(save)) {
-          if (!cancelled) setOutcome({ kind: 'no-save', at: new Date() })
+          if (!cancelled) report.current({ kind: 'no-save', at: new Date() })
           return
         }
 
@@ -91,17 +89,17 @@ export function AutoSync ({ emulator, userId, isRunning, onSync }: AutoSyncProps
         }
 
         lastSynced.current = settled
-        if (!cancelled) setOutcome({ kind: 'synced', at: new Date() })
+        if (!cancelled) report.current({ kind: 'synced', at: new Date() })
       } catch (error) {
         if (cancelled) return
 
         // On by default, so a brand-new game gets here: the next save is noticed by itself.
         if (error instanceof Error && error.message.includes('no save')) {
-          setOutcome({ kind: 'no-save', at: new Date() })
+          report.current({ kind: 'no-save', at: new Date() })
           return
         }
 
-        setOutcome({
+        report.current({
           kind: 'failed',
           at: new Date(),
           message: getProblem(error)?.detail ?? (error instanceof Error ? error.message : 'erro desconhecido')
@@ -141,7 +139,6 @@ export function AutoSync ({ emulator, userId, isRunning, onSync }: AutoSyncProps
   function handleChange (event: ChangeEvent<HTMLInputElement>) {
     const next = event.target.checked
     setIsOn(next)
-    setOutcome(null)
 
     try {
       localStorage.setItem(storageKey, next ? 'on' : 'off')
@@ -151,25 +148,14 @@ export function AutoSync ({ emulator, userId, isRunning, onSync }: AutoSyncProps
   }
 
   return (
-    <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm'>
-      <label className='flex items-center gap-2 font-medium'>
-        <input type='checkbox' checked={isOn} onChange={handleChange} className='size-4 accent-primary' />
-        <Timer className='size-4' /> Sincronizar sozinho
-      </label>
-
-      {isOn && <span className='text-xs text-muted-foreground'>{describe(isRunning, outcome)}</span>}
-    </div>
+    <label
+      title='Sincroniza em até 20 segundos depois de você salvar no jogo, enquanto ele estiver aberto.'
+      className='flex w-fit items-center gap-2 text-sm'
+    >
+      <input type='checkbox' checked={isOn} onChange={handleChange} className='size-4 accent-primary' />
+      Sincronizar sozinho ao salvar no jogo
+    </label>
   )
-}
-
-function describe (isRunning: boolean, outcome: Outcome | null) {
-  if (!isRunning) return 'Só roda com o jogo aberto.'
-  if (!outcome) return 'Sincroniza em até 20 segundos depois de você salvar no jogo.'
-
-  const time = outcome.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  if (outcome.kind === 'synced') return `Sincronizado às ${time}.`
-  if (outcome.kind === 'no-save') return 'Este navegador ainda não tem um save do jogo.'
-  return `Falhou às ${time}: ${outcome.message}`
 }
 
 // On unless the player turned it off.

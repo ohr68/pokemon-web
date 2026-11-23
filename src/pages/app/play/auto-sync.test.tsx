@@ -19,6 +19,7 @@ const storage = new Map<string, string>()
 
 function setup (getSave: () => Promise<ArrayBuffer>, isRunning = true) {
   const onSync = vi.fn().mockResolvedValue(undefined)
+  const onOutcome = vi.fn()
   const listeners = new Set<() => void>()
   const emulator = {
     current: {
@@ -30,9 +31,9 @@ function setup (getSave: () => Promise<ArrayBuffer>, isRunning = true) {
     }
   } as unknown as RefObject<GbaEmulatorHandle | null>
 
-  render(<AutoSync emulator={emulator} userId='u' isRunning={isRunning} onSync={onSync} />)
+  render(<AutoSync emulator={emulator} userId='u' isRunning={isRunning} onSync={onSync} onOutcome={onOutcome} />)
 
-  return { onSync, listeners, gameSaved: () => listeners.forEach((listener) => listener()) }
+  return { onSync, onOutcome, listeners, gameSaved: () => listeners.forEach((listener) => listener()) }
 }
 
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
@@ -134,20 +135,20 @@ describe('AutoSync', () => {
   })
 
   it('treats a blank save as no save, not a failure', async () => {
-    const { onSync } = setup(() => Promise.resolve(new Uint8Array([0xFF, 0xFF, 0xFF]).buffer))
+    const { onSync, onOutcome } = setup(() => Promise.resolve(new Uint8Array([0xFF, 0xFF, 0xFF]).buffer))
 
     await advance(SETTLE)
     expect(onSync).not.toHaveBeenCalled()
-    expect(screen.getByText('Este navegador ainda não tem um save do jogo.')).toBeTruthy()
+    expect(onOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'no-save' }))
   })
 
   it('treats a game with no save file as no save, and does not retry', async () => {
     const getSave = vi.fn(() => Promise.reject(new Error('The game has no save yet. Save in the game first.')))
-    setup(getSave)
+    const { onOutcome } = setup(getSave)
 
     await advance(FAILURE_RETRY)
     expect(getSave).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('Este navegador ainda não tem um save do jogo.')).toBeTruthy()
+    expect(onOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'no-save' }))
   })
 
   it('does nothing while the game is closed', async () => {
@@ -158,7 +159,6 @@ describe('AutoSync', () => {
     expect(listeners.size).toBe(0)
     expect(getSave).not.toHaveBeenCalled()
     expect(onSync).not.toHaveBeenCalled()
-    expect(screen.getByText('Só roda com o jogo aberto.')).toBeTruthy()
   })
 
   it('stops when turned off, and remembers it', async () => {
@@ -184,12 +184,13 @@ describe('AutoSync', () => {
 
   it('shows a failure and tries again', async () => {
     const getSave = vi.fn().mockRejectedValueOnce(new Error('sem rede')).mockResolvedValue(bytes(1))
-    const { onSync } = setup(getSave)
+    const { onSync, onOutcome } = setup(getSave)
 
     await advance(0)
-    expect(screen.getByText(/Falhou às .*sem rede/)).toBeTruthy()
+    expect(onOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'failed', message: 'sem rede' }))
 
     await advance(FAILURE_RETRY + SETTLE)
     expect(onSync).toHaveBeenCalledTimes(1)
+    expect(onOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'synced' }))
   })
 })

@@ -46,8 +46,8 @@ export function SaveImportExport ({ emulator }: SaveImportExportProps) {
 
     // Started inside the click, so the browser allows the game's sound.
     const started = loadIntoGame ? emulator.current?.start() : undefined
-    const release = await waitForSave()
     setIsWorking(true)
+    const release = await waitForSave()
 
     try {
       await backUpSave(pending.bytes, `Importado: ${pending.fileName}`)
@@ -87,14 +87,14 @@ export function SaveImportExport ({ emulator }: SaveImportExportProps) {
   }
 
   return (
-    <div className='flex flex-col gap-3 rounded-lg border p-3'>
+    <div className='flex flex-col gap-3'>
       <input ref={input} type='file' accept='.sav,.srm,.fla,.bin' className='hidden' onChange={handleFile} />
 
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <span className='flex items-center gap-2 text-sm font-medium'>
           <ArrowLeftRight className='size-4' /> Levar o save para outro emulador ou console
         </span>
-        <div className='flex gap-2'>
+        <div className='flex flex-wrap gap-2'>
           <Button size='sm' variant='outline' disabled={isWorking} onClick={() => input.current?.click()}>
             <Upload className='size-4' /> Importar save
           </Button>

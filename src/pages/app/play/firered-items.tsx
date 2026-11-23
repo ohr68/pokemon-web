@@ -1,5 +1,6 @@
 import { useState, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Backpack, CheckCircle2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button.tsx'
@@ -13,7 +14,7 @@ import { itemSprite } from '@/lib/sprites.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { saveBackupsQueryKey } from './save-backups.tsx'
 
-const awaitingItemsKey = ['pokehub', 'me', 'items']
+export const awaitingItemsKey = ['pokehub', 'me', 'items']
 
 export interface FireRedItemsProps {
   emulator: RefObject<GbaEmulatorHandle | null>
@@ -38,8 +39,8 @@ export function FireRedItems ({ emulator }: FireRedItemsProps) {
 
     // Started right away, inside the click, so the browser allows the game's sound.
     const started = emulator.current.start()
-    const release = await waitForSave()
     setIsWorking(true)
+    const release = await waitForSave()
 
     try {
       await started
@@ -70,10 +71,16 @@ export function FireRedItems ({ emulator }: FireRedItemsProps) {
     }
   }
 
-  if (items.length === 0 && !receipt) return null
+  if (items.length === 0 && !receipt) {
+    return (
+      <p className='text-sm text-muted-foreground'>
+        Nenhuma compra aguardando. Itens comprados na <Link to='/shop' className='underline underline-offset-4'>Loja</Link> aparecem aqui.
+      </p>
+    )
+  }
 
   return (
-    <div className='flex flex-col gap-3 rounded-lg border p-3'>
+    <div className='flex flex-col gap-3'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <span className='flex items-center gap-2 text-sm'>
           <Backpack className='size-4' />

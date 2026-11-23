@@ -164,7 +164,7 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
   const waiting = deliveries.data ?? []
 
   return (
-    <div className='flex flex-col gap-4 rounded-lg border p-3'>
+    <div className='flex flex-col gap-4'>
       <div className='flex flex-col gap-1'>
         <h3 className='text-sm font-medium'>Mover Pokémon entre o PokeHub e o FireRed</h3>
         <p className='text-xs text-muted-foreground'>
@@ -207,7 +207,7 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
       <div className='flex flex-col gap-2 border-t pt-3'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <span className='text-sm'>Enviar Pokémon das caixas do PC para o hub</span>
-          <div className='flex gap-2'>
+          <div className='flex flex-wrap gap-2'>
             <Button size='sm' variant='outline' disabled={isWorking} onClick={handleReadBoxes}>
               <ArrowUpFromLine className='size-4' /> {boxes ? 'Ler as caixas de novo' : 'Escolher no meu PC'}
             </Button>

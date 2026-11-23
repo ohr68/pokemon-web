@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Link2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import type { User } from 'oidc-client-ts'
 import { Button } from '@/components/ui/button.tsx'
 import { fireRedUserManager, getFireRedUser } from '@/lib/firered-auth.ts'
-import { redeliverLeftGame, removeLeftGame, syncFireRedSave, type SyncProgress, type SyncResult } from '@/lib/gen3/firered-sync.ts'
+import { listBackups, redeliverLeftGame, removeLeftGame, syncFireRedSave, type SyncProgress, type SyncResult } from '@/lib/gen3/firered-sync.ts'
 import { PokemonMini } from '@/components/pokemon/pokemon-mini.tsx'
 import { waitForSave } from '@/lib/gen3/save-lock.ts'
 import { Gen3SaveError } from '@/lib/gen3/save-reader.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
-import { SaveBackups, saveBackupsQueryKey } from './save-backups.tsx'
-import { deliveriesQueryKey, FireRedTransfer } from './firered-transfer.tsx'
+import { saveBackupsQueryKey } from './save-backups.tsx'
+import { deliveriesQueryKey } from './firered-transfer.tsx'
 import { AutoSync } from './auto-sync.tsx'
-import { FireRedItems } from './firered-items.tsx'
-import { SaveImportExport } from './save-import-export.tsx'
+import { SaveTools } from './save-tools.tsx'
 import { settleTransfer } from './settle-transfer.ts'
+import { SyncStatus, type SyncOutcome } from './sync-status.tsx'
 
 export interface FireRedSyncProps {
   emulator: RefObject<GbaEmulatorHandle | null>
@@ -29,8 +29,11 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
   const [user, setUser] = useState<User | null>(null)
   const [progress, setProgress] = useState<SyncProgress | null>(null)
   const [result, setResult] = useState<SyncResult | null>(null)
+  const [outcome, setOutcome] = useState<SyncOutcome | null>(null)
   const [isRemoving, setIsRemoving] = useState(false)
   const queryClient = useQueryClient()
+  // Shared with the Backups tab: the status falls back on it until the first sync here.
+  const backups = useQuery({ queryKey: saveBackupsQueryKey, queryFn: listBackups, enabled: user !== null })
 
   const refreshTransfers = useCallback(() => Promise.all([
     queryClient.invalidateQueries({ queryKey: deliveriesQueryKey }),
@@ -69,12 +72,19 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
       const save = await emulator.current.getSave()
       if (await settleTransfer(save)) await refreshTransfers()
       setResult(await syncFireRedSave(save, setProgress))
+      setOutcome({ kind: 'synced', at: new Date() })
       await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey })
     } catch (error) {
       const message = error instanceof Gen3SaveError || error instanceof Error
         ? getProblem(error)?.detail ?? error.message
         : 'A sincronização falhou.'
-      toast.error(message)
+
+      if (message.includes('no save')) {
+        setOutcome({ kind: 'no-save', at: new Date() })
+      } else {
+        setOutcome({ kind: 'failed', at: new Date(), message })
+        toast.error(message)
+      }
     } finally {
       release()
       setProgress(null)
@@ -157,16 +167,18 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
     <section className='flex flex-col gap-4 rounded-2xl border bg-card p-5'>
       <div className='flex flex-wrap items-center gap-4'>
         <Link2 className='size-6 shrink-0 text-muted-foreground' />
-        <div className='flex min-w-0 flex-1 flex-col'>
-          <h2 className='text-lg font-semibold'>Sincronizar com PokeHub</h2>
-          <p className='text-sm text-muted-foreground'>Salve dentro do jogo antes de sincronizar.</p>
+        <div className='flex min-w-40 flex-1 flex-col gap-0.5'>
+          <h2 className='text-lg font-semibold'>Save no PokeHub</h2>
+          {user
+            ? <SyncStatus progress={progress} outcome={outcome} isRunning={isRunning} lastBackupUtc={backups.data?.[0]?.uploadedOnUtc ?? null} />
+            : <p className='text-sm text-muted-foreground'>Conecte o jogo para sincronizar seu save.</p>}
         </div>
 
         {user
           ? (
             <Button onClick={handleSync} disabled={progress !== null}>
               <RefreshCw className={progress ? 'size-4 animate-spin' : 'size-4'} />
-              {progress ? `Sincronizando ${progress.done}/${progress.total}` : 'Sincronizar Pokémon'}
+              Sincronizar agora
             </Button>
             )
           : (
@@ -177,17 +189,11 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
             )}
       </div>
 
-      {user && <AutoSync key={user.profile.sub} emulator={emulator} userId={user.profile.sub} isRunning={isRunning} onSync={syncInBackground} />}
-
-      {result && (
-        <p className='text-sm text-muted-foreground'>
-          {result.backup.isNew ? 'Backup do save feito no PokeHub' : 'Save igual ao último backup'}{' '}
-          ({new Date(result.backup.uploadedOnUtc).toLocaleString()}).
-        </p>
-      )}
+      {user && <AutoSync key={user.profile.sub} emulator={emulator} userId={user.profile.sub} isRunning={isRunning} onSync={syncInBackground} onOutcome={setOutcome} />}
 
       {result && (
         <p className='text-sm'>
+          {result.backup.isNew ? 'Backup novo feito.' : 'Save igual ao último backup.'}{' '}
           <strong>{result.badges}</strong>/8 insígnias.{' '}
           <strong>{result.found}</strong> Pokémon encontrados: <strong>{result.added}</strong> novos no PokeHub,{' '}
           {result.alreadySynced} já estavam lá{result.skipped > 0 ? `, ${result.skipped} ignorados (ovos ou ilegíveis)` : ''}.{' '}
@@ -213,13 +219,7 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
         </div>
       )}
 
-      {user && <FireRedTransfer emulator={emulator} />}
-
-      {user && <FireRedItems emulator={emulator} />}
-
-      {user && <SaveImportExport emulator={emulator} />}
-
-      {user && <SaveBackups emulator={emulator} />}
+      {user && <SaveTools emulator={emulator} />}
     </section>
   )
 }
