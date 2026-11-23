@@ -2,15 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import type { OwnedPokemon } from '@/@types/pokehub.ts'
 import { fetchMyPokemon } from '@/api/pokehub/trainer.ts'
 import { fetchTrainerByCode, proposeTrade } from '@/api/pokehub/trades.ts'
-import { PokemonMini } from '@/components/pokemon/pokemon-mini.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Input } from '@/components/ui/input.tsx'
 import { Spinner } from '@/components/ui/spinner.tsx'
 import { getProblem } from '@/lib/pokehub-api.ts'
-import { cn } from '@/lib/utils.ts'
+import { PokemonPicker } from './pokemon-picker.tsx'
 
 export interface NewTradeProps {
   myTrainerId: string
@@ -110,38 +108,5 @@ export function NewTrade ({ myTrainerId }: NewTradeProps) {
         </>
       )}
     </section>
-  )
-}
-
-interface PokemonPickerProps {
-  title: string
-  pokemon: OwnedPokemon[]
-  selected: string | null
-  onSelect: (pokemonId: string) => void
-  empty: string
-}
-
-function PokemonPicker ({ title, pokemon, selected, onSelect, empty }: PokemonPickerProps) {
-  return (
-    <div className='flex flex-col gap-2'>
-      <h3 className='text-sm font-semibold text-muted-foreground'>{title}</h3>
-      {pokemon.length === 0 && <p className='text-sm text-muted-foreground'>{empty}</p>}
-      <div className='grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6'>
-        {pokemon.map((p) => (
-          <button
-            key={p.id}
-            type='button'
-            aria-pressed={selected === p.id}
-            onClick={() => onSelect(p.id)}
-            className={cn(
-              'rounded-lg border p-2 transition hover:bg-muted',
-              selected === p.id && 'border-primary bg-muted ring-2 ring-primary'
-            )}
-          >
-            <PokemonMini {...p} />
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }

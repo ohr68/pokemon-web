@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from 'react-oidc-context'
-import type { Trade } from '@/@types/pokehub.ts'
 import { fetchMe } from '@/api/pokehub/trainer.ts'
 import { fetchMyTrades } from '@/api/pokehub/trades.ts'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { Seo } from '@/components/seo.tsx'
 import { NewTrade } from './new-trade.tsx'
-import { TradeCard } from './trade-card.tsx'
+import { TradeSection } from './trade-section.tsx'
 
 export function Trades () {
   const auth = useAuth()
@@ -57,22 +56,5 @@ export function Trades () {
         <TradeSection title='History' trades={history} empty='No finished trades yet.' />
       </div>
     </>
-  )
-}
-
-function TradeSection ({ title, trades, empty }: { title: string, trades: Trade[], empty: string }) {
-  return (
-    <section className='flex flex-col gap-3'>
-      <h2 className='font-semibold'>
-        {title} {trades.length > 0 && <span className='text-muted-foreground'>({trades.length})</span>}
-      </h2>
-      {trades.length === 0
-        ? <p className='text-sm text-muted-foreground'>{empty}</p>
-        : (
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-            {trades.map((trade) => <TradeCard key={trade.id} trade={trade} />)}
-          </div>
-          )}
-    </section>
   )
 }

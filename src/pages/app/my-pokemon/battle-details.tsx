@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { BattleData } from '@/@types/pokehub.ts'
 import { getGen3Data } from '@/lib/gen3/firered-transfer.ts'
+import { BattleFact } from './battle-fact.tsx'
+import { BattleStatRow } from './battle-stat-row.tsx'
 
 const NATURES = [
   'Hardy', 'Lonely', 'Brave', 'Adamant', 'Naughty',
@@ -12,7 +14,7 @@ const NATURES = [
 ]
 
 // In the order the games store IVs and EVs.
-const STATS = ['HP', 'Atk', 'Def', 'Spe', 'SpA', 'SpD']
+export const STATS = ['HP', 'Atk', 'Def', 'Spe', 'SpA', 'SpD']
 
 // What a game last reported about this Pokémon.
 export function BattleDetails ({ json }: { json: string }) {
@@ -28,11 +30,11 @@ export function BattleDetails ({ json }: { json: string }) {
     <div className='grid gap-5 md:grid-cols-2'>
       <div className='flex flex-col gap-4'>
         <dl className='grid grid-cols-2 gap-x-5 gap-y-1.5 text-sm'>
-          <Fact label='Natureza' value={NATURES[data.nature] ?? '?'} />
-          <Fact label='Amizade' value={String(data.friendship)} />
-          <Fact label='Habilidade' value={`Slot ${data.abilitySlot + 1}`} />
-          <Fact label='Item' value={data.heldItemId ? `#${data.heldItemId}` : 'Nenhum'} />
-          {data.stats && <Fact label='HP agora' value={`${data.stats.currentHp}/${data.stats.maxHp}`} />}
+          <BattleFact label='Natureza' value={NATURES[data.nature] ?? '?'} />
+          <BattleFact label='Amizade' value={String(data.friendship)} />
+          <BattleFact label='Habilidade' value={`Slot ${data.abilitySlot + 1}`} />
+          <BattleFact label='Item' value={data.heldItemId ? `#${data.heldItemId}` : 'Nenhum'} />
+          {data.stats && <BattleFact label='HP agora' value={`${data.stats.currentHp}/${data.stats.maxHp}`} />}
         </dl>
 
         <div className='overflow-x-auto'>
@@ -44,9 +46,9 @@ export function BattleDetails ({ json }: { json: string }) {
               </tr>
             </thead>
             <tbody>
-              {current && <StatRow label='Atributo' values={current} />}
-              <StatRow label='IV' values={data.ivs} />
-              <StatRow label='EV' values={data.evs} />
+              {current && <BattleStatRow label='Atributo' values={current} />}
+              <BattleStatRow label='IV' values={data.ivs} />
+              <BattleStatRow label='EV' values={data.evs} />
             </tbody>
           </table>
         </div>
@@ -70,24 +72,6 @@ export function BattleDetails ({ json }: { json: string }) {
         </ul>
       </div>
     </div>
-  )
-}
-
-function Fact ({ label, value }: { label: string, value: string }) {
-  return (
-    <div className='flex justify-between gap-2'>
-      <dt className='text-muted-foreground'>{label}</dt>
-      <dd className='font-medium'>{value}</dd>
-    </div>
-  )
-}
-
-function StatRow ({ label, values }: { label: string, values: number[] }) {
-  return (
-    <tr>
-      <th className='pr-2 text-left text-xs font-medium text-muted-foreground'>{label}</th>
-      {values.map((value, index) => <td key={STATS[index]} className='px-1 py-0.5'>{value}</td>)}
-    </tr>
   )
 }
 

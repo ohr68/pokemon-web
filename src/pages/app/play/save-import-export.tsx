@@ -4,19 +4,17 @@ import { ArrowLeftRight, Download, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button.tsx'
 import { backUpSave } from '@/lib/gen3/firered-sync.ts'
-import { downloadFile, prepareImportedSave, type PreparedSave } from '@/lib/gen3/save-import.ts'
+import { downloadFile, prepareImportedSave } from '@/lib/gen3/save-import.ts'
 import { waitForSave } from '@/lib/gen3/save-lock.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
+import { DeviceGuide } from './device-guide.tsx'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
-import { saveBackupsQueryKey } from './save-backups.tsx'
+import { ImportPreview, type PendingImport } from './import-preview.tsx'
+import { saveBackupsQueryKey } from './save-query-keys.ts'
 
 export interface SaveImportExportProps {
   emulator: RefObject<GbaEmulatorHandle | null>
-}
-
-interface Pending extends PreparedSave {
-  fileName: string
 }
 
 // Moves the save between this page and other emulators, flash carts and cartridges. They all
@@ -24,7 +22,7 @@ interface Pending extends PreparedSave {
 export function SaveImportExport ({ emulator }: SaveImportExportProps) {
   const queryClient = useQueryClient()
   const input = useRef<HTMLInputElement>(null)
-  const [pending, setPending] = useState<Pending | null>(null)
+  const [pending, setPending] = useState<PendingImport | null>(null)
   const [isWorking, setIsWorking] = useState(false)
 
   async function handleFile (event: ChangeEvent<HTMLInputElement>) {
@@ -104,66 +102,9 @@ export function SaveImportExport ({ emulator }: SaveImportExportProps) {
         </div>
       </div>
 
-      {pending && (
-        <div className='flex flex-col gap-2 rounded-lg border border-sky-500/40 bg-sky-500/5 p-3 text-sm'>
-          <p>
-            <strong>{pending.fileName}</strong>: treinador <strong>{pending.summary.playerName || '?'}</strong> (ID{' '}
-            {String(pending.summary.trainerId).padStart(5, '0')}), {pending.summary.badges} insígnias,{' '}
-            {pending.summary.pokemon} Pokémon.
-          </p>
-          {pending.notes.map((note) => <p key={note} className='text-xs text-muted-foreground'>{note}</p>)}
-          <div className='flex flex-wrap gap-2'>
-            <Button size='sm' disabled={isWorking} onClick={() => handleImport(true)}>Guardar e carregar no jogo</Button>
-            <Button size='sm' variant='outline' disabled={isWorking} onClick={() => handleImport(false)}>Só guardar no PokeHub</Button>
-            <Button size='sm' variant='ghost' disabled={isWorking} onClick={() => setPending(null)}>Cancelar</Button>
-          </div>
-        </div>
-      )}
+      {pending && <ImportPreview pending={pending} isWorking={isWorking} onImport={handleImport} onCancel={() => setPending(null)} />}
 
-      <details className='text-xs text-muted-foreground'>
-        <summary className='cursor-pointer'>Como usar com cada aparelho</summary>
-        <ul className='mt-2 flex list-disc flex-col gap-1.5 pl-5'>
-          <li>
-            <strong>Emuladores (mGBA, VisualBoyAdvance, myBoy, Pizza Boy, Delta):</strong> o save é o arquivo
-            .sav com o mesmo nome da ROM, ao lado dela ou na pasta de saves. Exporte daqui e troque por ele; ou
-            importe o .sav de lá.
-          </li>
-          <li>
-            <strong>RetroArch:</strong> o save fica na pasta saves, como .srm com o nome da ROM. É o mesmo
-            formato: renomeie de .sav para .srm (e vice-versa).
-          </li>
-          <li>
-            <strong>Flash carts (EverDrive, EZ-Flash):</strong> os saves ficam no cartão SD (pasta SAVER ou
-            SAVES), com o nome da ROM. Copie o .sav exportado para lá, ou importe o de lá.
-          </li>
-          <li>
-            <strong>3DS (Virtual Console):</strong> o save fica numa área interna do console, assinada com as
-            chaves dele, e só o GodMode9 tira e põe de volta.
-            <ol className='mt-1 list-decimal pl-5'>
-              <li>Abra o FireRed no 3DS, salve e feche.</li>
-              <li>
-                No GodMode9, no drive <code>S:</code>, aperte A em <code>agbsave.bin</code> e escolha a opção de
-                dump do save do GBA VC. O GodMode9 mostra onde gravou o arquivo no cartão.
-              </li>
-              <li>Abra o ftpd no 3DS, baixe esse arquivo no computador por FTP e importe aqui (com ou sem o cabeçalho do 3DS).</li>
-              <li>
-                Para levar de volta: exporte daqui, envie o .sav ao cartão pelo FTP, abra o jogo uma vez, copie o
-                .sav no GodMode9 (ele vai para a área de transferência) e use a opção de inject em
-                <code> agbsave.bin</code>.
-              </li>
-            </ol>
-            Antes de injetar, guarde um dump do save atual. O drive <code>S:</code> é protegido porque mexer nele
-            errado pode estragar o console. O jogo precisa ter sido instalado com save de 1024 kbit (128 KB).
-          </li>
-          <li>
-            <strong>Cartucho original:</strong> precisa de um leitor USB (GBxCart RW, GB Operator) e o programa
-            dele (FlashGBX, por exemplo) para ler o save como .sav e para gravar um .sav de volta.
-          </li>
-          <li>
-            Salve dentro do jogo antes de exportar: estados rápidos (save states) não vão para o arquivo.
-          </li>
-        </ul>
-      </details>
+      <DeviceGuide />
     </div>
   )
 }

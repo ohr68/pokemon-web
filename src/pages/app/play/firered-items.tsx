@@ -4,8 +4,7 @@ import { Backpack, CheckCircle2, X } from 'lucide-react'
 import { fetchAwaitingItems, type AwaitingItem } from '@/api/pokehub/economy.ts'
 import type { BagResult } from '@/lib/gen3/bag.ts'
 import { itemSprite } from '@/lib/sprites.ts'
-
-export const awaitingItemsKey = ['pokehub', 'me', 'items']
+import { awaitingItemsKey } from './save-query-keys.ts'
 
 export interface FireRedItemsProps {
   // What the last delivery did; the save panel applies Pokémon and items together.
