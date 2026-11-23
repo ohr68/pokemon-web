@@ -13,7 +13,7 @@ export async function settleTransfer (save: ArrayBuffer): Promise<boolean> {
 
     toast.info(settled.kind === 'withdraw'
       ? `${settled.fixed} Pokémon de uma transferência interrompida continuam no seu PC do jogo, e não no hub.`
-      : `${settled.fixed} Pokémon de uma entrega interrompida voltaram para a fila: use "Colocar no meu PC".`)
+      : `${settled.fixed} Pokémon de uma entrega interrompida voltaram para a fila de entrega.`)
     return true
   } catch (error) {
     if (!(error instanceof TransferSettleError)) throw error

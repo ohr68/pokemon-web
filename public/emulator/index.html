@@ -156,6 +156,12 @@
       window.EJS_ready = () => notify({ type: 'loaded' })
       window.EJS_onGameStart = () => {
         gameStarted = true
+        // The save it opened with isn't news: only a later change counts as the game saving.
+        try {
+          lastFlushed = window.EJS_emulator.gameManager.getSaveFile(false)
+        } catch {
+          // No save yet: the first one the game writes is a change.
+        }
         notify({ type: 'started' })
       }
 

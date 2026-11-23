@@ -1,13 +1,12 @@
 import { useState, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownToLine, ArrowUpFromLine, CheckCircle2, X } from 'lucide-react'
+import { ArrowUpFromLine, CheckCircle2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button.tsx'
 import { PokemonMini } from '@/components/pokemon/pokemon-mini.tsx'
 import { backUpSave, catchKeyFor, levelFromExperience, nicknameFor } from '@/lib/gen3/firered-sync.ts'
 import {
   boxPokemon,
-  deliverToFireRed,
   getAwaitingDelivery,
   getGen3Data,
   withdrawFromFireRed,
@@ -22,6 +21,7 @@ import { getProblem } from '@/lib/pokehub-api.ts'
 import { camelCase, cn } from '@/lib/utils.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { saveBackupsQueryKey } from './save-backups.tsx'
+import { RestartWarning } from './restart-warning.tsx'
 import { settleTransfer } from './settle-transfer.ts'
 
 export const deliveriesQueryKey = ['firered', 'deliveries']
@@ -39,16 +39,20 @@ interface BoxPokemonChoice {
 
 export interface FireRedTransferProps {
   emulator: RefObject<GbaEmulatorHandle | null>
+  // What restarting the game would cost right now, while it's running.
+  warning: { isRisky: boolean, text: string } | null
+  // What the last delivery did; the save panel applies Pokémon and items together.
+  delivery: DeliveryResult | null
+  onCloseDelivery: () => void
 }
 
-// Moves Pokémon between the hub and the FireRed save, like Pokémon HOME. Both directions
-// change the game's save, so each one backs the save up on PokeHub before and after, and
-// restarts the game from the changed save.
-export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
+// Lists the Pokémon waiting for the game and sends Pokémon from its PC boxes to the hub, like
+// Pokémon HOME. Sending changes the save, so it's backed up on PokeHub before and after, and
+// the game restarts from the changed save.
+export function FireRedTransfer ({ emulator, warning, delivery, onCloseDelivery }: FireRedTransferProps) {
   const queryClient = useQueryClient()
   const deliveries = useQuery({ queryKey: deliveriesQueryKey, queryFn: getAwaitingDelivery })
   const [isWorking, setIsWorking] = useState(false)
-  const [lastDelivery, setLastDelivery] = useState<DeliveryResult | null>(null)
   const [boxes, setBoxes] = useState<BoxPokemonChoice[] | null>(null)
   const [chosen, setChosen] = useState<Set<string>>(new Set())
 
@@ -110,18 +114,6 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
     }
   }
 
-  const handleDeliver = () => run(async () => {
-    const result = await deliverToFireRed(await readAndBackUp())
-
-    if (result.delivered.length > 0) {
-      await emulator.current!.restoreSave(result.save)
-      await finish(result.save, 'Depois de uma entrega')
-      toast.success(`${result.delivered.length} Pokémon no PC. O jogo reiniciou.`)
-    }
-
-    setLastDelivery(result)
-  })
-
   const handleReadBoxes = () => run(async () => {
     const save = readGen3Save(await emulator.current!.getSave())
     const gen3 = await getGen3Data()
@@ -168,20 +160,15 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
       <div className='flex flex-col gap-1'>
         <h3 className='text-sm font-medium'>Mover Pokémon entre o PokeHub e o FireRed</h3>
         <p className='text-xs text-muted-foreground'>
-          Salve dentro do jogo antes: o jogo reinicia a partir do último save, que ganha um backup no PokeHub
-          antes de mudar. Só Pokémon das caixas do PC saem do jogo.
+          Quem está no PokeHub entra no PC do jogo. Só Pokémon das caixas do PC saem do jogo. O save ganha um
+          backup antes e depois de cada mudança.
         </p>
       </div>
 
       <div className='flex flex-col gap-2'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <span className='text-sm'>
-            <strong>{waiting.length}</strong> Pokémon aguardando para entrar no FireRed
-          </span>
-          <Button size='sm' disabled={isWorking || waiting.length === 0} onClick={handleDeliver}>
-            <ArrowDownToLine className='size-4' />Colocar no meu PC
-          </Button>
-        </div>
+        <span className='text-sm'>
+          <strong>{waiting.length}</strong> Pokémon aguardando para entrar no FireRed
+        </span>
 
         {waiting.length > 0 && (
           <div className='grid grid-cols-3 gap-2 sm:grid-cols-6'>
@@ -189,13 +176,13 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
           </div>
         )}
 
-        {lastDelivery && lastDelivery.delivered.length > 0 && (
-          <DeliveryReceipt delivered={lastDelivery.delivered} onClose={() => setLastDelivery({ ...lastDelivery, delivered: [] })} />
+        {delivery && delivery.delivered.length > 0 && (
+          <DeliveryReceipt delivered={delivery.delivered} onClose={onCloseDelivery} />
         )}
 
-        {lastDelivery && lastDelivery.notDelivered.length > 0 && (
+        {delivery && delivery.notDelivered.length > 0 && (
           <ul className='text-xs text-amber-600 dark:text-amber-400'>
-            {lastDelivery.notDelivered.map(({ pokemon, reason }) => (
+            {delivery.notDelivered.map(({ pokemon, reason }) => (
               <li key={pokemon.id}>
                 {pokemon.nickname ?? pokemon.speciesName}: {reason}. Devolva ao hub em Meus Pokémons.
               </li>
@@ -218,6 +205,8 @@ export function FireRedTransfer ({ emulator }: FireRedTransferProps) {
             )}
           </div>
         </div>
+
+        {boxes && boxes.length > 0 && warning && <RestartWarning {...warning} />}
 
         {boxes?.length === 0 && <p className='text-sm text-muted-foreground'>Suas caixas do PC estão vazias.</p>}
 

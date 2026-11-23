@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { addItemsToBag, readPocket } from './bag.ts'
 import { encodePk3 } from './pk3.ts'
 import { deliverToFireRed, type AwaitingDelivery } from './firered-transfer.ts'
 import { readGen3Save } from './save-reader.ts'
@@ -89,5 +90,17 @@ describe('deliverToFireRed', () => {
 
     const inSave = readGen3Save(result.save).pokemon.filter((p) => p.location === 'box').map((p) => p.boxSlot)
     expect(inSave).toEqual([0, 1, 2])
+  })
+
+  it('keeps a delivered Pokémon when items go into the same save', async () => {
+    api.fireGet.mockResolvedValue({ data: [waiting('a', 7, 'SHELLY')] })
+    const save = saveWithFirstSlotTaken()
+    new DataView(save).setUint32(0xAC, 1, true)
+
+    const delivery = await deliverToFireRed(save)
+    const { save: both } = addItemsToBag(delivery.save, [{ id: 'i', itemId: 13, itemName: 'potion', pocket: 'items', quantity: 3 }])
+
+    expect(readGen3Save(both).pokemon.filter((p) => p.location === 'box').map((p) => p.boxSlot)).toEqual([0, 1])
+    expect(readPocket(both, 'items')).toEqual([{ itemId: 13, quantity: 3 }])
   })
 })

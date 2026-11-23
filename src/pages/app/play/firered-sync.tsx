@@ -137,7 +137,7 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
 
     try {
       await redeliverLeftGame(result.leftGame.map((p) => p.id), result.presentCatchKeys)
-      toast.success('Pronto: use "Colocar no meu PC" para eles voltarem ao jogo.')
+      toast.success('Pronto: eles estão na fila para voltar ao jogo.')
       setResult({ ...result, leftGame: [] })
       await queryClient.invalidateQueries({ queryKey: deliveriesQueryKey })
     } catch (error) {
@@ -219,7 +219,7 @@ export function FireRedSync ({ emulator, isRunning }: FireRedSyncProps) {
         </div>
       )}
 
-      {user && <SaveTools emulator={emulator} />}
+      {user && <SaveTools emulator={emulator} isRunning={isRunning} />}
     </section>
   )
 }
