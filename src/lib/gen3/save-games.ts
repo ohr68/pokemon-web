@@ -11,9 +11,8 @@ interface SaveGame {
   // The game's own number for a town in its region.
   metLocation: number
   family: Gen3Family
-  // What PokeHub writes into its save. A family is read first; Pokémon move once its PC boxes
-  // are known (they sit in the same place in every Gen 3 game), and shop items once a real save
-  // has confirmed where its bag is.
+  // What PokeHub writes into its save. A new family is read first, and written once a real save
+  // has confirmed where it keeps its PC boxes and its bag.
   transfers: boolean
   items: boolean
 }
@@ -25,7 +24,7 @@ const LITTLEROOT_TOWN = 0x00
 const SAVE_GAMES: Record<string, SaveGame> = {
   firered: { romCode: 'BPR', originGame: 4, metLocation: PALLET_TOWN, family: 'frlg', transfers: true, items: true },
   leafgreen: { romCode: 'BPG', originGame: 5, metLocation: PALLET_TOWN, family: 'frlg', transfers: true, items: true },
-  ruby: { romCode: 'AXV', originGame: 2, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: false }
+  ruby: { romCode: 'AXV', originGame: 2, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true }
 }
 
 // The admin form suggests slugs from the name ("Pokémon Ruby" becomes pokemon-ruby), so a

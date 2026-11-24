@@ -60,11 +60,11 @@ describe('Ruby', () => {
     expect(() => ensureSaveFamily('ruby', 'frlg')).toThrow()
   })
 
-  it('moves Pokémon in and out, but takes no shop items until its bag is confirmed', () => {
+  it('moves Pokémon in and out and takes shop items, like the other games', () => {
     expect(transfersPokemonOf('ruby')).toBe(true)
     expect(() => ensureTransfers('ruby')).not.toThrow()
-    expect(takesShopItems('ruby')).toBe(false)
-    expect(takesShopItems('firered')).toBe(true)
+    expect(takesShopItems('ruby')).toBe(true)
+    expect(takesShopItems('sandbox')).toBe(false)
     expect(() => ensureTransfers('sandbox')).toThrow(/nenhum Pokémon/)
   })
 

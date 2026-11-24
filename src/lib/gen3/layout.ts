@@ -1,7 +1,8 @@
 // Where each Gen 3 save family keeps what PokeHub reads and writes. The sections, the PC boxes
 // and the Pokémon themselves are the same in every Gen 3 game; the rest moved between
 // Ruby/Sapphire and FireRed/LeafGreen. Positions follow the publicly documented save layout.
-// Ruby/Sapphire's are checked against a real save before anything writes to one.
+// A real Ruby save confirmed Ruby/Sapphire's party, money, counters, PC boxes and items pocket;
+// its badge flags still wait on a first badge.
 
 import { HOENN_BADGES, KANTO_BADGES, type GameBadge } from './badges.ts'
 
