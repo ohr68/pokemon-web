@@ -21,10 +21,10 @@ export function TrophyShelf () {
       </div>
 
       <Tabs defaultValue={tabs[0].key}>
-        {/* New games add tabs, so the row scrolls on narrow screens instead of wrapping. */}
-        <TabsList className='overflow-x-auto overflow-y-hidden pb-px [scrollbar-width:none]'>
+        {/* New games add tabs; the row scrolls sideways on narrow screens instead of wrapping. */}
+        <TabsList>
           {tabs.map((tab) => (
-            <TabsTrigger key={tab.key} value={tab.key} className='shrink-0 whitespace-nowrap'>
+            <TabsTrigger key={tab.key} value={tab.key}>
               {tab.label} <span className='ml-1 text-xs tabular-nums opacity-70'>{tab.earned}/{tab.total}</span>
             </TabsTrigger>
           ))}

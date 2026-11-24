@@ -60,7 +60,7 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
       )}
 
       <Tabs defaultValue='pokemon' onValueChange={handleTabChange}>
-        <TabsList className='gap-3 overflow-x-auto whitespace-nowrap sm:gap-6'>
+        <TabsList className='gap-3 sm:gap-6'>
           <TabsTrigger value='pokemon'>Pokémon<SaveTabCount value={pokemonCount} highlight /></TabsTrigger>
           {writes && <TabsTrigger value='items'>Mochila<SaveTabCount value={itemCount} highlight /></TabsTrigger>}
           <TabsTrigger value='backups'>Backups<SaveTabCount value={backups.data?.length} /></TabsTrigger>
