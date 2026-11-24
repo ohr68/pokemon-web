@@ -46,7 +46,8 @@ function saveWithFirstSlotTaken () {
     moves: [{ id: 33, pp: 35 }],
     ivs: [1, 2, 3, 4, 5, 6],
     metLevel: 5,
-    metLocation: 0x58
+    metLocation: 0x58,
+    originGame: 4
   }))
 
   return writer.toArrayBuffer()
@@ -92,6 +93,16 @@ describe('deliverToGame', () => {
 
     const inSave = readGen3Save(result.save).pokemon.filter((p) => p.location === 'box').map((p) => p.boxSlot)
     expect(inSave).toEqual([0, 1, 2])
+  })
+
+  it('marks a Pokémon PokeHub creates as caught in the game it goes to', async () => {
+    api.fireGet.mockResolvedValue({ data: [waiting('a', 7, null)] })
+    const leafGreen = { ...fireRed, slug: 'leafgreen', name: 'Pokémon LeafGreen' } as GameConnection
+
+    const result = await deliverToGame(leafGreen, saveWithFirstSlotTaken())
+    const delivered = readGen3Save(result.save).pokemon.find((p) => p.boxSlot === 1)
+
+    expect(delivered?.originGame).toBe(5)
   })
 
   it('keeps a delivered Pokémon when items go into the same save', async () => {

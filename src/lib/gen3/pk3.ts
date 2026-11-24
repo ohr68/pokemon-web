@@ -24,7 +24,6 @@ const ENGLISH = 2
 const HAS_SPECIES = 0x02
 
 // Origins: where and how the Pokémon was met.
-const GAME_FIRERED = 4
 const POKE_BALL = 4
 // FireRed/LeafGreen number Kanto places after Hoenn's; 0x58 is Pallet Town.
 export const PALLET_TOWN = 0x58
@@ -49,6 +48,8 @@ export interface NewPk3 {
   ivs: number[]
   metLevel: number
   metLocation: number
+  // The game that caught it, as Gen 3 numbers them (4 FireRed, 5 LeafGreen).
+  originGame: number
 }
 
 export function encodePk3 (pokemon: NewPk3): Uint8Array {
@@ -85,7 +86,7 @@ export function encodePk3 (pokemon: NewPk3): Uint8Array {
 
   data.setUint8(misc + 1, pokemon.metLocation)
   const origins = (pokemon.metLevel & 0x7F) |
-    (GAME_FIRERED << 7) |
+    ((pokemon.originGame & 0xF) << 7) |
     (POKE_BALL << 11) |
     ((pokemon.originalTrainerIsFemale ? 1 : 0) << 15)
   data.setUint16(misc + 2, origins, true)

@@ -68,7 +68,8 @@ describe('battle data', () => {
       moves: [{ id: 33, pp: 35 }, { id: 39, pp: 30 }],
       ivs: [31, 0, 15, 7, 20, 1],
       metLevel: 5,
-      metLocation: 0x58
+      metLocation: 0x58,
+      originGame: 4
     }))
 
     const { battle } = readGen3Save(writer.toArrayBuffer()).pokemon[0]

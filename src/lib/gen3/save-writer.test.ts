@@ -44,7 +44,8 @@ function charmander (personality: number) {
     moves: [{ id: 10, pp: 35 }, { id: 45, pp: 40 }],
     ivs: [31, 0, 15, 7, 20, 1],
     metLevel: 5,
-    metLocation: 0x58
+    metLocation: 0x58,
+    originGame: 4
   })
 }
 

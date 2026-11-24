@@ -8,7 +8,7 @@
 
 import type { GameConnection } from '@/lib/game-connection.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
-import { isFromOtherGame } from './save-games.ts'
+import { isFromOtherGame, originGameOf } from './save-games.ts'
 import { catchKeyFor, levelFromExperience, nicknameFor, recordCatch, type Gen3Data, type Gen3Species } from './save-sync.ts'
 import { encodePk3, PALLET_TOWN, personalityFor, randomIvs, type Pk3Move } from './pk3.ts'
 import { BOX_POKEMON_SIZE, Gen3SaveError, readGen3Save, type Gen3Pokemon, type Gen3Save } from './save-reader.ts'
@@ -89,7 +89,7 @@ export async function deliverToGame (game: GameConnection, saveFile: ArrayBuffer
       continue
     }
 
-    const bytes = storedPk3(pokemon) ?? newPk3(pokemon, species, save, gen3.growthRates, ppByMove)
+    const bytes = storedPk3(pokemon) ?? newPk3(game, pokemon, species, save, gen3.growthRates, ppByMove)
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 
     writer.setSlot(slot, bytes)
@@ -197,6 +197,7 @@ function storedPk3 (pokemon: AwaitingDelivery): Uint8Array | null {
 }
 
 function newPk3 (
+  game: GameConnection,
   pokemon: AwaitingDelivery,
   species: Gen3Species,
   save: Gen3Save,
@@ -221,7 +222,9 @@ function newPk3 (
     moves: movesAtLevel(species, pokemon.level, ppByMove),
     ivs: randomIvs(),
     metLevel: pokemon.level,
-    metLocation: PALLET_TOWN
+    metLocation: PALLET_TOWN,
+    // Met in this game, so syncing it here counts it as this game's.
+    originGame: originGameOf(game.slug)
   })
 }
 

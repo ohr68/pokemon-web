@@ -47,7 +47,8 @@ function saveWithPidgey () {
     moves: [{ id: 33, pp: 35 }],
     ivs: [1, 2, 3, 4, 5, 6],
     metLevel: 5,
-    metLocation: 0x58
+    metLocation: 0x58,
+    originGame: 4
   }))
 
   return writer.toArrayBuffer()

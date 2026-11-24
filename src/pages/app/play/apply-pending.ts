@@ -1,6 +1,7 @@
 import { fetchAwaitingItems, markItemsDelivered, type AwaitingItem } from '@/api/pokehub/economy.ts'
 import { addItemsToBag, type BagResult } from '@/lib/gen3/bag.ts'
 import { deliverToGame, getAwaitingDelivery, type DeliveryResult } from '@/lib/gen3/box-transfer.ts'
+import { receivesShopItems } from '@/lib/gen3/save-games.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
 import { backUpSave } from '@/lib/gen3/save-sync.ts'
 import { finishTransfer } from '@/lib/gen3/transfer-journal.ts'
@@ -27,7 +28,10 @@ export async function applyPending (game: GameConnection, emulator: GbaEmulatorH
   readGen3Save(before)
   await settleTransfer(game, before)
 
-  const [waiting, items] = await Promise.all([getAwaitingDelivery(game), fetchAwaitingItems()])
+  const [waiting, items] = await Promise.all([
+    getAwaitingDelivery(game),
+    receivesShopItems(game.slug) ? fetchAwaitingItems() : Promise.resolve([])
+  ])
   if (waiting.length === 0 && items.length === 0) return NOTHING
   if (deadline !== undefined && Date.now() > deadline) return NOTHING
 
