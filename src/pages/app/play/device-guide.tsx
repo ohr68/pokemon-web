@@ -1,5 +1,9 @@
+import { useGameConnection } from './game-connection-context.ts'
+
 // How to move the save file to and from each kind of device.
 export function DeviceGuide () {
+  const game = useGameConnection()
+
   return (
     <details className='text-xs text-muted-foreground'>
       <summary className='cursor-pointer'>Como usar com cada aparelho</summary>
@@ -21,7 +25,7 @@ export function DeviceGuide () {
           <strong>3DS (Virtual Console):</strong> o save fica numa área interna do console, assinada com as
           chaves dele, e só o GodMode9 tira e põe de volta.
           <ol className='mt-1 list-decimal pl-5'>
-            <li>Abra o FireRed no 3DS, salve e feche.</li>
+            <li>Abra o {game.name} no 3DS, salve e feche.</li>
             <li>
               No GodMode9, no drive <code>S:</code>, aperte A em <code>agbsave.bin</code> e escolha a opção de
               dump do save do GBA VC. O GodMode9 mostra onde gravou o arquivo no cartão.

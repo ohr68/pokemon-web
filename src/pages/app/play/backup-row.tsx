@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
-import type { SaveFileBackup } from '@/lib/gen3/firered-sync.ts'
+import type { SaveFileBackup } from '@/lib/gen3/save-sync.ts'
 
 export interface BackupRowProps {
   backup: SaveFileBackup

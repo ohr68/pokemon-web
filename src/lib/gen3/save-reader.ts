@@ -99,6 +99,9 @@ export interface Gen3Pokemon {
   level: number | null
   nickname: string
   isShiny: boolean
+  // The game that caught it, as Gen 3 numbers them (4 FireRed, 5 LeafGreen, 1 to 3 Ruby,
+  // Sapphire and Emerald). It stays the same when the Pokémon is traded.
+  originGame: number
   location: 'party' | 'box'
   // Where it sits in the PC (0 is box 1, slot 1), for box Pokémon.
   boxSlot: number | null
@@ -127,7 +130,7 @@ export function readGen3Save (file: ArrayBuffer): Gen3Save {
   const slot = findLatestSlot(file)
 
   if (!slot) {
-    throw new Gen3SaveError('No valid save found. Save the game in FireRed first, then sync.')
+    throw new Gen3SaveError('No valid save found. Save the game in the game first, then sync.')
   }
 
   const trainer = slot.sections.get(TRAINER_SECTION)!
@@ -276,6 +279,8 @@ function readPokemon (bytes: Uint8Array, location: 'party' | 'box', boxSlot: num
     level: location === 'party' ? view.getUint8(PARTY_LEVEL_OFFSET) : null,
     nickname: decodeText(bytes.subarray(0x08, 0x12)),
     isShiny: shinyValue < 8,
+    // Bits 7 to 10 of the origins word, after the met level.
+    originGame: (data.getUint16(misc + 2, true) >>> 7) & 0xF,
     location,
     boxSlot,
     battle: readBattle(view, data, personality, growth, attacks, evBlock, misc, location),

@@ -31,7 +31,7 @@ function setup (getSave: () => Promise<ArrayBuffer>, isRunning = true) {
     }
   } as unknown as RefObject<GbaEmulatorHandle | null>
 
-  render(<AutoSync emulator={emulator} userId='u' isRunning={isRunning} onSync={onSync} onOutcome={onOutcome} />)
+  render(<AutoSync emulator={emulator} storageKey='firered.autoSync.u' isRunning={isRunning} onSync={onSync} onOutcome={onOutcome} />)
 
   return { onSync, onOutcome, listeners, gameSaved: () => listeners.forEach((listener) => listener()) }
 }

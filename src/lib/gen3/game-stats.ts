@@ -42,7 +42,7 @@ export interface GameStats {
 
 export function readGameStats (file: ArrayBuffer): GameStats {
   const slot = findLatestSlot(file)
-  if (!slot) throw new Gen3SaveError('No valid save found. Save the game in FireRed first.')
+  if (!slot) throw new Gen3SaveError('No valid save found. Save the game in the game first.')
 
   const view = new DataView(file)
   const trainer = slot.sections.get(0)!

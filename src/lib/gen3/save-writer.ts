@@ -27,7 +27,7 @@ export class Gen3SaveWriter {
     this.file = save.slice(0)
 
     const slot = findLatestSlot(this.file)
-    if (!slot) throw new Gen3SaveError('No valid save found. Save the game in FireRed first.')
+    if (!slot) throw new Gen3SaveError('No valid save found. Save the game in the game first.')
 
     this.slot = slot
     this.pc = readPcBuffer(this.file, slot)

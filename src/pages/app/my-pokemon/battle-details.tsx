@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { BattleData } from '@/@types/pokehub.ts'
-import { getGen3Data } from '@/lib/gen3/firered-transfer.ts'
+import { getGen3Data } from '@/lib/gen3/box-transfer.ts'
 import { BattleFact } from './battle-fact.tsx'
 import { BattleStatRow } from './battle-stat-row.tsx'
 

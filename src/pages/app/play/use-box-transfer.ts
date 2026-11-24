@@ -1,13 +1,14 @@
 import { useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { backUpSave, catchKeyFor, levelFromExperience, nicknameFor } from '@/lib/gen3/firered-sync.ts'
-import { boxPokemon, getGen3Data, withdrawFromFireRed } from '@/lib/gen3/firered-transfer.ts'
+import { boxPokemon, getGen3Data, withdrawFromGame } from '@/lib/gen3/box-transfer.ts'
 import { waitForSave } from '@/lib/gen3/save-lock.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
+import { backUpSave, catchKeyFor, levelFromExperience, nicknameFor } from '@/lib/gen3/save-sync.ts'
 import { boxPosition } from '@/lib/gen3/save-writer.ts'
 import { finishTransfer } from '@/lib/gen3/transfer-journal.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
+import { useGameConnection } from './game-connection-context.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { deliveriesQueryKey, saveBackupsQueryKey } from './save-query-keys.ts'
 import { settleTransfer } from './settle-transfer.ts'
@@ -27,6 +28,7 @@ export interface BoxPokemonChoice {
 // backed up before and after, and the game restarts from the changed save.
 export function useBoxTransfer (emulator: RefObject<GbaEmulatorHandle | null>) {
   const queryClient = useQueryClient()
+  const game = useGameConnection()
   const [isWorking, setIsWorking] = useState(false)
   const [boxes, setBoxes] = useState<BoxPokemonChoice[] | null>(null)
   const [chosen, setChosen] = useState<Set<string>>(new Set())
@@ -36,18 +38,18 @@ export function useBoxTransfer (emulator: RefObject<GbaEmulatorHandle | null>) {
   async function readAndBackUp (): Promise<ArrayBuffer> {
     const save = await emulator.current!.getSave()
     readGen3Save(save)
-    if (await settleTransfer(save)) await refresh()
-    await backUpSave(save)
+    if (await settleTransfer(game, save)) await refresh()
+    await backUpSave(game, save)
     return save
   }
 
   // The changed save is in the game: the transfer is complete, and PokeHub keeps a copy right
   // away instead of after the next sync. That copy failing doesn't undo the transfer.
   async function finish (changed: ArrayBuffer, label: string) {
-    finishTransfer(readGen3Save(changed))
+    finishTransfer(game, readGen3Save(changed))
 
     try {
-      await backUpSave(changed, label)
+      await backUpSave(game, changed, label)
     } catch {
       toast.warning('A transferência deu certo, mas o backup do save novo falhou. Ele vai no próximo sync.')
     }
@@ -55,8 +57,8 @@ export function useBoxTransfer (emulator: RefObject<GbaEmulatorHandle | null>) {
 
   async function refresh () {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: deliveriesQueryKey }),
-      queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey }),
+      queryClient.invalidateQueries({ queryKey: deliveriesQueryKey(game) }),
+      queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey(game) }),
       queryClient.invalidateQueries({ queryKey: ['pokehub'] })
     ])
   }
@@ -78,7 +80,7 @@ export function useBoxTransfer (emulator: RefObject<GbaEmulatorHandle | null>) {
       // against the save the game still has. If that fails too, it's retried on the next read.
       try {
         const current = await emulator.current?.getSave()
-        if (current) await settleTransfer(current)
+        if (current) await settleTransfer(game, current)
       } catch {
         // Kept for next time.
       }
@@ -112,7 +114,7 @@ export function useBoxTransfer (emulator: RefObject<GbaEmulatorHandle | null>) {
   })
 
   const handleWithdraw = () => run(async () => {
-    const changed = await withdrawFromFireRed(await readAndBackUp(), [...chosen])
+    const changed = await withdrawFromGame(game, await readAndBackUp(), [...chosen])
     await emulator.current!.restoreSave(changed)
     await finish(changed, 'Depois de enviar ao hub')
 

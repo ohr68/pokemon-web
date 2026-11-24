@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addItemsToBag, readPocket } from './bag.ts'
 import { encodePk3 } from './pk3.ts'
-import { deliverToFireRed, type AwaitingDelivery } from './firered-transfer.ts'
+import { deliverToGame, type AwaitingDelivery } from './box-transfer.ts'
 import { readGen3Save } from './save-reader.ts'
 import { Gen3SaveWriter } from './save-writer.ts'
 import { encodeText } from './text.ts'
+import type { GameConnection } from '@/lib/game-connection.ts'
 
 const api = vi.hoisted(() => ({ fireGet: vi.fn(), firePost: vi.fn(), hubGet: vi.fn() }))
 
-vi.mock('@/lib/firered-auth.ts', () => ({ fireRedApi: { get: api.fireGet, post: api.firePost } }))
 vi.mock('@/lib/pokehub-api.ts', () => ({ pokehubApi: { get: api.hubGet } }))
+
+const fireRed = { slug: 'firered', name: 'Pokémon FireRed', api: { get: api.fireGet, post: api.firePost }, storageKey: (key: string) => `firered.${key}` } as unknown as GameConnection
 
 const TRAINER_ID = ((54321 << 16) | 12345) >>> 0
 
@@ -64,7 +66,7 @@ const waiting = (id: string, speciesId: number, nickname: string | null): Awaiti
   gameData: null
 })
 
-describe('deliverToFireRed', () => {
+describe('deliverToGame', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     api.firePost.mockResolvedValue({ data: null })
@@ -80,7 +82,7 @@ describe('deliverToFireRed', () => {
   it('reports the box and slot each Pokémon landed in', async () => {
     api.fireGet.mockResolvedValue({ data: [waiting('a', 7, 'SHELLY'), waiting('b', 7, null), waiting('c', 151, null)] })
 
-    const result = await deliverToFireRed(saveWithFirstSlotTaken())
+    const result = await deliverToGame(fireRed, saveWithFirstSlotTaken())
 
     expect(result.delivered.map(({ id, box, slot }) => ({ id, box, slot }))).toEqual([
       { id: 'a', box: 1, slot: 2 },
@@ -97,7 +99,7 @@ describe('deliverToFireRed', () => {
     const save = saveWithFirstSlotTaken()
     new DataView(save).setUint32(0xAC, 1, true)
 
-    const delivery = await deliverToFireRed(save)
+    const delivery = await deliverToGame(fireRed, save)
     const { save: both } = addItemsToBag(delivery.save, [{ id: 'i', itemId: 13, itemName: 'potion', pocket: 'items', quantity: 3 }])
 
     expect(readGen3Save(both).pokemon.filter((p) => p.location === 'box').map((p) => p.boxSlot)).toEqual([0, 1])

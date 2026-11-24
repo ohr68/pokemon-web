@@ -5,9 +5,10 @@ import { toast } from 'sonner'
 import { apiUrl, type GameDetails } from '@/api/pokehub/games.ts'
 import { Seo } from '@/components/seo.tsx'
 import { usePermissions } from '@/hooks/use-permissions.ts'
-import { FireRedSync } from './firered-sync.tsx'
+import { readsSaveOf } from '@/lib/gen3/save-games.ts'
 import { GameControls } from './game-controls.tsx'
 import { GameHeader } from './game-header.tsx'
+import { GameSync } from './game-sync.tsx'
 import { GbaEmulator, type EmulatorStatus, type GbaEmulatorHandle } from './gba-emulator.tsx'
 import { StartScreen } from './start-screen.tsx'
 import { useGameRom } from './use-game-rom.ts'
@@ -80,7 +81,9 @@ export function GamePage ({ game }: { game: GameDetails }) {
           <GameControls emulator={emulator} canFullscreen={rom !== null} onFullscreen={handleFullscreen} />
         </section>
 
-        {rom?.info.isFireRed && <FireRedSync emulator={emulator} isRunning={isRunning} isElsewhere={status === 'busy'} />}
+        {rom && readsSaveOf(game.slug, rom.info.gameCode) && (
+          <GameSync key={game.slug} game={game} emulator={emulator} isRunning={isRunning} isElsewhere={status === 'busy'} />
+        )}
 
         {game.screenshotUrls.length > 0 && (
           <div className='flex gap-3 overflow-x-auto pb-1'>

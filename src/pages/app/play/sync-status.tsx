@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, CircleDashed, RefreshCw } from 'lucide-react'
-import type { SyncProgress } from '@/lib/gen3/firered-sync.ts'
+import type { SyncProgress } from '@/lib/gen3/save-sync.ts'
 import { cn } from '@/lib/utils.ts'
 
 export type SyncOutcome =

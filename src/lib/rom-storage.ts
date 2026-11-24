@@ -7,9 +7,8 @@ const STORE = 'roms'
 
 export interface RomInfo {
   title: string
+  // Three letters for the game and one for the region: BPRE is the US FireRed.
   gameCode: string
-  // FireRed's game code is BPR plus a region letter (BPRE for the US release).
-  isFireRed: boolean
 }
 
 // The header holds the internal title at 0xA0 (12 bytes) and the game code at 0xAC (4 bytes),
@@ -27,7 +26,7 @@ export function readRomInfo (bytes: ArrayBuffer): RomInfo | null {
 
   if (!/^[A-Z0-9]{4}$/.test(gameCode)) return null
 
-  return { title, gameCode, isFireRed: gameCode.startsWith('BPR') }
+  return { title, gameCode }
 }
 
 interface CachedRom {

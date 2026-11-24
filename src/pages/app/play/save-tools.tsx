@@ -2,13 +2,14 @@ import type { RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchAwaitingItems } from '@/api/pokehub/economy.ts'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs.tsx'
-import { listBackups } from '@/lib/gen3/firered-sync.ts'
-import { getAwaitingDelivery } from '@/lib/gen3/firered-transfer.ts'
-import { FireRedItems } from './firered-items.tsx'
-import { FireRedTransfer } from './firered-transfer.tsx'
+import { getAwaitingDelivery } from '@/lib/gen3/box-transfer.ts'
+import { listBackups } from '@/lib/gen3/save-sync.ts'
+import { BagItems } from './bag-items.tsx'
+import { useGameConnection } from './game-connection-context.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { useLastSave } from './last-save.ts'
 import { PendingBanner } from './pending-banner.tsx'
+import { PokemonTransfer } from './pokemon-transfer.tsx'
 import { SaveBackups } from './save-backups.tsx'
 import { SaveImportExport } from './save-import-export.tsx'
 import { awaitingItemsKey, deliveriesQueryKey, saveBackupsQueryKey } from './save-query-keys.ts'
@@ -26,15 +27,16 @@ export interface SaveToolsProps {
 // hidden, so a half-picked PC box, a receipt or a confirmation is still there on return.
 export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps) {
   const queryClient = useQueryClient()
-  const deliveries = useQuery({ queryKey: deliveriesQueryKey, queryFn: getAwaitingDelivery })
+  const game = useGameConnection()
+  const deliveries = useQuery({ queryKey: deliveriesQueryKey(game), queryFn: () => getAwaitingDelivery(game) })
   const items = useQuery({ queryKey: awaitingItemsKey, queryFn: fetchAwaitingItems })
-  const backups = useQuery({ queryKey: saveBackupsQueryKey, queryFn: listBackups })
+  const backups = useQuery({ queryKey: saveBackupsQueryKey(game), queryFn: () => listBackups(game) })
   const warning = useLastSave(emulator, isRunning)
   const { applied, setApplied, isApplying, apply } = useApplyPending(emulator, isRunning)
 
   // A backup may have been added from another tab or device.
   function handleTabChange (tab: string) {
-    if (tab === 'backups') queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey }).catch(() => undefined)
+    if (tab === 'backups') queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey(game) }).catch(() => undefined)
   }
 
   const pokemonCount = deliveries.data?.length ?? 0
@@ -63,7 +65,7 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
         </TabsList>
 
         <SaveTabPanel value='pokemon'>
-          <FireRedTransfer
+          <PokemonTransfer
             emulator={emulator}
             warning={warning}
             delivery={applied?.delivery ?? null}
@@ -71,7 +73,7 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
           />
         </SaveTabPanel>
         <SaveTabPanel value='items'>
-          <FireRedItems
+          <BagItems
             receipt={applied?.items ?? null}
             onCloseReceipt={() => setApplied((current) => current && { ...current, items: null })}
           />

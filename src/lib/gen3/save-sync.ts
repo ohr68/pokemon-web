@@ -1,6 +1,8 @@
-import { fireRedApi } from '@/lib/firered-auth.ts'
+import { isAxiosError } from 'axios'
+import type { GameConnection } from '@/lib/game-connection.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
 import { readGameStats } from './game-stats.ts'
+import { isFromOtherGame } from './save-games.ts'
 import { readGen3Save, type Gen3Pokemon, type Gen3Save } from './save-reader.ts'
 import { KANTO_BADGES } from './kanto-badges.ts'
 
@@ -54,6 +56,8 @@ export interface SyncResult {
   alreadySynced: number
   // Eggs and corrupted entries, plus species PokeHub couldn't match.
   skipped: number
+  // Caught in another game and never moved into this one through PokeHub, so not recorded.
+  fromOtherGame: number
   // Pokémon synced before that are no longer in the game; removed only after confirmation.
   leftGame: LeftGamePokemon[]
   // Every catch key in the game now, to confirm the removal with.
@@ -74,26 +78,27 @@ interface LeftGameResponse {
 const PARALLEL_CATCHES = 4
 
 /**
- * Reads the party and PC boxes from a FireRed save and records each Pokémon in the player's
- * FireRed save on PokeHub. Every Gen 3 Pokémon is identified by its personality value and
+ * Reads the party and PC boxes from a Gen 3 save and records each Pokémon in the player's save
+ * for that game on PokeHub. Every Gen 3 Pokémon is identified by its personality value and
  * original trainer id, used as the catch key, so syncing again never creates duplicates.
  */
-export async function syncFireRedSave (
+export async function syncGameSave (
+  game: GameConnection,
   saveFile: ArrayBuffer,
   onProgress: (progress: SyncProgress) => void
 ): Promise<SyncResult> {
   const save = readGen3Save(saveFile)
 
-  // Read first, so only a real FireRed save gets backed up.
-  const backup = await backUpSave(saveFile)
+  // Read first, so only a real Gen 3 save gets backed up.
+  const backup = await backUpSave(game, saveFile)
 
   // Every badge earned so far; PokeHub records the new ones on the trainer's page.
   const earnedBadges = KANTO_BADGES.filter((_, i) => save.badges[i])
-  await fireRedApi.put('game/save/badges', { totalBadges: KANTO_BADGES.length, badges: earnedBadges })
+  await game.api.put('game/save/badges', { totalBadges: KANTO_BADGES.length, badges: earnedBadges })
 
   const [{ data: gen3 }, { data: before }] = await Promise.all([
     pokehubApi.get<Gen3Data>('pokedex/species/gen3'),
-    fireRedApi.get<PlayerSave>('game/save')
+    game.api.get<PlayerSave>('game/save')
   ])
 
   const speciesByIndex = new Map(gen3.species.map((s) => [s.gen3Index, s]))
@@ -108,32 +113,33 @@ export async function syncFireRedSave (
       level: pokemon.level ?? levelFromExperience(pokemon.experience, gen3.growthRates[species.growthRate ?? '']),
       isShiny: pokemon.isShiny,
       catchKey: catchKeyFor(pokemon),
-      nickname: nicknameFor(pokemon, species.name)
+      nickname: nicknameFor(pokemon, species.name),
+      fromOtherGame: isFromOtherGame(game.slug, pokemon)
     }]
   })
 
   let added = 0
   let done = 0
+  const recorded: typeof catches = []
   onProgress({ done, total: catches.length })
 
   for (let i = 0; i < catches.length; i += PARALLEL_CATCHES) {
-    const ids = await Promise.all(catches.slice(i, i + PARALLEL_CATCHES).map(async (body) => {
-      const { data: id } = await fireRedApi.post<string>('game/save/pokemon', body)
-      return id
-    }))
+    const batch = catches.slice(i, i + PARALLEL_CATCHES)
+    const ids = await Promise.all(batch.map((body) => recordCatch(game, body)))
 
-    added += ids.filter((id) => !alreadyThere.has(id)).length
+    batch.forEach((body, j) => { if (ids[j] !== null) recorded.push(body) })
+    added += ids.filter((id) => id !== null && !alreadyThere.has(id)).length
     done += ids.length
     onProgress({ done, total: catches.length })
   }
 
-  // Mirror: a dry run lists Pokémon PokeHub still has in the FireRed save that are no longer
+  // Mirror: a dry run lists Pokémon PokeHub still has in the game's save that are no longer
   // in the game (released or traded away there). Nothing is removed until confirmed.
   const presentCatchKeys = catches.map((c) => c.catchKey)
-  const detailsSynced = await syncDetails(saveFile, save, new Map(catches.map((c) => [c.catchKey, c.level])))
+  const detailsSynced = await syncDetails(game, saveFile, save, new Map(recorded.map((c) => [c.catchKey, c.level])))
   const leftGame = presentCatchKeys.length === 0
     ? []
-    : (await fireRedApi.post<LeftGameResponse[]>('game/save/reconcile', { presentCatchKeys, dryRun: true })).data
+    : (await game.api.post<LeftGameResponse[]>('game/save/reconcile', { presentCatchKeys, dryRun: true })).data
 
   const nameById = new Map(gen3.species.map((s) => [s.speciesId, s.name]))
 
@@ -142,25 +148,53 @@ export async function syncFireRedSave (
     badges: earnedBadges.length,
     found: save.pokemon.length,
     added,
-    alreadySynced: catches.length - added,
+    alreadySynced: recorded.length - added,
     skipped: save.skipped + (save.pokemon.length - catches.length),
+    fromOtherGame: catches.length - recorded.length,
     leftGame: leftGame.map((p) => ({ ...p, speciesName: nameById.get(p.speciesId) ?? `#${p.speciesId}` })),
     presentCatchKeys,
     detailsSynced
   }
 }
 
-// Extras on top of the Pokémon themselves: failing here shouldn't fail the sync.
-async function syncDetails (saveFile: ArrayBuffer, save: Gen3Save, levels: Map<string, number>): Promise<boolean> {
+interface CatchBody {
+  speciesId: number
+  level: number
+  isShiny: boolean
+  catchKey: string
+  nickname: string | null
+  fromOtherGame: boolean
+}
+
+/**
+ * Records the Pokémon in the game's save on PokeHub and returns its id, or null when PokeHub
+ * refused it for being caught in another game.
+ */
+export async function recordCatch (game: GameConnection, body: CatchBody): Promise<string | null> {
   try {
-    await fireRedApi.put('game/save/battle-data', {
+    const { data: id } = await game.api.post<string>('game/save/pokemon', body)
+    return id
+  } catch (error) {
+    if (isFromOtherGameRefusal(error)) return null
+    throw error
+  }
+}
+
+export function isFromOtherGameRefusal (error: unknown) {
+  return isAxiosError<{ title?: string }>(error) && error.response?.status === 409 && error.response.data?.title === 'Pokemon.FromOtherGame'
+}
+
+// Extras on top of the Pokémon themselves: failing here shouldn't fail the sync.
+async function syncDetails (game: GameConnection, saveFile: ArrayBuffer, save: Gen3Save, levels: Map<string, number>): Promise<boolean> {
+  try {
+    await game.api.put('game/save/battle-data', {
       pokemon: save.pokemon.flatMap((p) => {
         const catchKey = catchKeyFor(p)
         const level = levels.get(catchKey)
         return level === undefined ? [] : [{ catchKey, level, data: p.battle }]
       })
     })
-    await fireRedApi.put('game/save/stats', readGameStats(saveFile))
+    await game.api.put('game/save/stats', readGameStats(saveFile))
     return true
   } catch {
     return false
@@ -170,13 +204,13 @@ async function syncDetails (saveFile: ArrayBuffer, save: Gen3Save, levels: Map<s
 /**
  * Stores the save file, byte for byte, as a backup on PokeHub.
  */
-export async function backUpSave (saveFile: ArrayBuffer, label?: string): Promise<SaveBackup> {
+export async function backUpSave (game: GameConnection, saveFile: ArrayBuffer, label?: string): Promise<SaveBackup> {
   const form = new FormData()
-  form.append('file', new Blob([saveFile], { type: 'application/octet-stream' }), 'firered.sav')
+  form.append('file', new Blob([saveFile], { type: 'application/octet-stream' }), `${game.slug}.sav`)
   // Where it came from, when it isn't a sync (an imported file, say).
   if (label) form.append('label', label.slice(0, 100))
 
-  const { data } = await fireRedApi.post<SaveBackup>('game/save/files', form)
+  const { data } = await game.api.post<SaveBackup>('game/save/files', form)
 
   return data
 }
@@ -192,8 +226,8 @@ export interface SaveFileBackup {
 /**
  * The player's save file backups on PokeHub, newest first.
  */
-export async function listBackups (): Promise<SaveFileBackup[]> {
-  const { data } = await fireRedApi.get<SaveFileBackup[]>('game/save/files')
+export async function listBackups (game: GameConnection): Promise<SaveFileBackup[]> {
+  const { data } = await game.api.get<SaveFileBackup[]>('game/save/files')
 
   return data
 }
@@ -201,25 +235,25 @@ export async function listBackups (): Promise<SaveFileBackup[]> {
 /**
  * A backup's bytes, exactly as they were uploaded.
  */
-export async function downloadBackup (id: string): Promise<ArrayBuffer> {
-  const { data } = await fireRedApi.get<ArrayBuffer>(`game/save/files/${id}/content`, { responseType: 'arraybuffer' })
+export async function downloadBackup (game: GameConnection, id: string): Promise<ArrayBuffer> {
+  const { data } = await game.api.get<ArrayBuffer>(`game/save/files/${id}/content`, { responseType: 'arraybuffer' })
 
   return data
 }
 
 /**
- * Removes from PokeHub the Pokémon that left the game, after the player confirmed the dry run.
- */
-/**
  * Puts Pokémon that are no longer in the save back in line to be delivered, for when an older
  * save was restored. PokeHub refuses any that are still in the save.
  */
-export async function redeliverLeftGame (pokemonIds: string[], presentCatchKeys: string[]): Promise<void> {
-  await fireRedApi.post('game/save/redeliveries', { pokemonIds, presentCatchKeys })
+export async function redeliverLeftGame (game: GameConnection, pokemonIds: string[], presentCatchKeys: string[]): Promise<void> {
+  await game.api.post('game/save/redeliveries', { pokemonIds, presentCatchKeys })
 }
 
-export async function removeLeftGame (presentCatchKeys: string[]): Promise<number> {
-  const { data } = await fireRedApi.post<LeftGameResponse[]>('game/save/reconcile', { presentCatchKeys, dryRun: false })
+/**
+ * Removes from PokeHub the Pokémon that left the game, after the player confirmed the dry run.
+ */
+export async function removeLeftGame (game: GameConnection, presentCatchKeys: string[]): Promise<number> {
+  const { data } = await game.api.post<LeftGameResponse[]>('game/save/reconcile', { presentCatchKeys, dryRun: false })
 
   return data.length
 }

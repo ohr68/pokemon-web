@@ -1,9 +1,10 @@
 import { fetchAwaitingItems, markItemsDelivered, type AwaitingItem } from '@/api/pokehub/economy.ts'
 import { addItemsToBag, type BagResult } from '@/lib/gen3/bag.ts'
-import { backUpSave } from '@/lib/gen3/firered-sync.ts'
-import { deliverToFireRed, getAwaitingDelivery, type DeliveryResult } from '@/lib/gen3/firered-transfer.ts'
+import { deliverToGame, getAwaitingDelivery, type DeliveryResult } from '@/lib/gen3/box-transfer.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
+import { backUpSave } from '@/lib/gen3/save-sync.ts'
 import { finishTransfer } from '@/lib/gen3/transfer-journal.ts'
+import type { GameConnection } from '@/lib/game-connection.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { settleTransfer } from './settle-transfer.ts'
 
@@ -21,19 +22,19 @@ const NOTHING: AppliedPending = { delivery: null, items: null, restarted: false,
  * backup before and after. Call it holding the save. Past `deadline` (a time in ms) it changes
  * nothing, so a slow answer can't restart a game the player has started playing.
  */
-export async function applyPending (game: GbaEmulatorHandle, deadline?: number): Promise<AppliedPending> {
-  const before = await game.getSave()
+export async function applyPending (game: GameConnection, emulator: GbaEmulatorHandle, deadline?: number): Promise<AppliedPending> {
+  const before = await emulator.getSave()
   readGen3Save(before)
-  await settleTransfer(before)
+  await settleTransfer(game, before)
 
-  const [waiting, items] = await Promise.all([getAwaitingDelivery(), fetchAwaitingItems()])
+  const [waiting, items] = await Promise.all([getAwaitingDelivery(game), fetchAwaitingItems()])
   if (waiting.length === 0 && items.length === 0) return NOTHING
   if (deadline !== undefined && Date.now() > deadline) return NOTHING
 
-  await backUpSave(before)
+  await backUpSave(game, before)
 
   try {
-    const delivery = waiting.length > 0 ? await deliverToFireRed(before) : null
+    const delivery = waiting.length > 0 ? await deliverToGame(game, before) : null
     const withPokemon = delivery?.save ?? before
     const bag = items.length > 0 ? addItemsToBag(withPokemon, items) : null
     const changed = bag?.save ?? withPokemon
@@ -41,21 +42,21 @@ export async function applyPending (game: GbaEmulatorHandle, deadline?: number):
 
     if (!restarted) return { delivery, items: bag, restarted: false, backedUp: true }
 
-    await game.restoreSave(changed)
-    finishTransfer(readGen3Save(changed))
+    await emulator.restoreSave(changed)
+    finishTransfer(game, readGen3Save(changed))
 
     // Right after the game has them, so a closed page can't hand the same items out twice.
     if (bag && bag.added.length > 0) await markItemsDelivered(bag.added.map((item) => item.id))
 
     // That copy failing doesn't undo anything: the next sync stores it.
-    const backedUp = await backUpSave(changed, 'Depois de uma entrega').then(() => true, () => false)
+    const backedUp = await backUpSave(game, changed, 'Depois de uma entrega').then(() => true, () => false)
 
     return { delivery, items: bag, restarted: true, backedUp }
   } catch (error) {
     // A transfer recorded on PokeHub whose save didn't reach the game is settled right away
     // against the save the game still has. If that fails too, it's retried on the next read.
     try {
-      await settleTransfer(await game.getSave())
+      await settleTransfer(game, await emulator.getSave())
     } catch {
       // Kept for next time.
     }

@@ -6,14 +6,14 @@ import type { BagResult } from '@/lib/gen3/bag.ts'
 import { itemSprite } from '@/lib/sprites.ts'
 import { awaitingItemsKey } from './save-query-keys.ts'
 
-export interface FireRedItemsProps {
+export interface BagItemsProps {
   // What the last delivery did; the save panel applies Pokémon and items together.
   receipt: BagResult<AwaitingItem> | null
   onCloseReceipt: () => void
 }
 
 // Items bought in the shop, waiting to go into the game's bag.
-export function FireRedItems ({ receipt, onCloseReceipt }: FireRedItemsProps) {
+export function BagItems ({ receipt, onCloseReceipt }: BagItemsProps) {
   const awaiting = useQuery({ queryKey: awaitingItemsKey, queryFn: fetchAwaitingItems })
   const items = awaiting.data ?? []
 

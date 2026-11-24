@@ -1,6 +1,7 @@
 import { AxiosError, AxiosHeaders } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { catchKeyFor } from './firered-sync.ts'
+import type { GameConnection } from '@/lib/game-connection.ts'
+import { catchKeyFor } from './save-sync.ts'
 import { encodePk3 } from './pk3.ts'
 import { readGen3Save } from './save-reader.ts'
 import { Gen3SaveWriter } from './save-writer.ts'
@@ -9,7 +10,8 @@ import { beginTransfer, settlePendingTransfer, TransferSettleError } from './tra
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 
-vi.mock('@/lib/firered-auth.ts', () => ({ fireRedApi: { get: api.get, post: api.post } }))
+const gameNamed = (slug: string) => ({ slug, name: slug, api: { get: api.get, post: api.post }, storageKey: (key: string) => `${slug}.${key}` }) as unknown as GameConnection
+const fireRed = gameNamed('firered')
 
 const TRAINER_ID = ((54321 << 16) | 12345) >>> 0
 
@@ -74,10 +76,10 @@ describe('settlePendingTransfer', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  const begin = (save: ArrayBuffer, transfer: Parameters<typeof beginTransfer>[1]) => beginTransfer(readGen3Save(save), transfer)
+  const begin = (save: ArrayBuffer, transfer: Parameters<typeof beginTransfer>[2]) => beginTransfer(fireRed, readGen3Save(save), transfer)
 
   it('does nothing when no transfer was cut short', async () => {
-    expect(await settlePendingTransfer(saveWithPidgey())).toBeNull()
+    expect(await settlePendingTransfer(fireRed, saveWithPidgey())).toBeNull()
     expect(api.post).not.toHaveBeenCalled()
   })
 
@@ -85,16 +87,24 @@ describe('settlePendingTransfer', () => {
     const save = saveWithPidgey()
     begin(save, { kind: 'withdraw', catchKeys: [PIDGEY, ELSEWHERE] })
 
-    expect(await settlePendingTransfer(save)).toEqual({ kind: 'withdraw', fixed: 1 })
+    expect(await settlePendingTransfer(fireRed, save)).toEqual({ kind: 'withdraw', fixed: 1 })
     expect(api.post).toHaveBeenCalledWith('game/save/withdrawals/cancel', { catchKeys: [PIDGEY], presentCatchKeys: [PIDGEY] })
-    expect(await settlePendingTransfer(save)).toBeNull()
+    expect(await settlePendingTransfer(fireRed, save)).toBeNull()
+  })
+
+  it('keeps each game\'s transfer apart', async () => {
+    const save = saveWithPidgey()
+    begin(save, { kind: 'withdraw', catchKeys: [PIDGEY] })
+
+    expect(await settlePendingTransfer(gameNamed('leafgreen'), save)).toBeNull()
+    expect(await settlePendingTransfer(fireRed, save)).toEqual({ kind: 'withdraw', fixed: 1 })
   })
 
   it('leaves a withdrawal alone once the Pokémon left the save', async () => {
     const save = emptySave()
     begin(save, { kind: 'withdraw', catchKeys: [PIDGEY] })
 
-    expect(await settlePendingTransfer(save)).toEqual({ kind: 'withdraw', fixed: 0 })
+    expect(await settlePendingTransfer(fireRed, save)).toEqual({ kind: 'withdraw', fixed: 0 })
     expect(api.post).not.toHaveBeenCalled()
   })
 
@@ -110,7 +120,7 @@ describe('settlePendingTransfer', () => {
     })
     api.get.mockResolvedValue({ data: [{ id: 'never-recorded' }] })
 
-    expect(await settlePendingTransfer(save)).toEqual({ kind: 'deliver', fixed: 1 })
+    expect(await settlePendingTransfer(fireRed, save)).toEqual({ kind: 'deliver', fixed: 1 })
     expect(api.post).toHaveBeenCalledWith('game/save/redeliveries', { pokemonIds: ['recorded'], presentCatchKeys: [PIDGEY] })
   })
 
@@ -119,8 +129,8 @@ describe('settlePendingTransfer', () => {
     begin(save, { kind: 'withdraw', catchKeys: [PIDGEY] })
     api.post.mockRejectedValue(refused())
 
-    await expect(settlePendingTransfer(save)).rejects.toBeInstanceOf(TransferSettleError)
-    expect(await settlePendingTransfer(save)).toBeNull()
+    await expect(settlePendingTransfer(fireRed, save)).rejects.toBeInstanceOf(TransferSettleError)
+    expect(await settlePendingTransfer(fireRed, save)).toBeNull()
   })
 
   it('keeps the transfer for next time when PokeHub is unreachable', async () => {
@@ -128,7 +138,7 @@ describe('settlePendingTransfer', () => {
     begin(save, { kind: 'withdraw', catchKeys: [PIDGEY] })
     api.post.mockRejectedValueOnce(new AxiosError('Network Error'))
 
-    await expect(settlePendingTransfer(save)).rejects.not.toBeInstanceOf(TransferSettleError)
-    expect(await settlePendingTransfer(save)).toEqual({ kind: 'withdraw', fixed: 1 })
+    await expect(settlePendingTransfer(fireRed, save)).rejects.not.toBeInstanceOf(TransferSettleError)
+    expect(await settlePendingTransfer(fireRed, save)).toEqual({ kind: 'withdraw', fixed: 1 })
   })
 })

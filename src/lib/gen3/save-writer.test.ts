@@ -3,7 +3,7 @@ import { encodePk3, personalityFor } from './pk3.ts'
 import { findLatestSlot, readGen3Save } from './save-reader.ts'
 import { boxPosition, Gen3SaveWriter, sectionChecksum } from './save-writer.ts'
 import { encodeText } from './text.ts'
-import { movesAtLevel, speciesDisplayName } from './firered-transfer.ts'
+import { movesAtLevel, speciesDisplayName } from './box-transfer.ts'
 
 // Like the reader's tests, this checks the writer against the documented format with a
 // synthetic save; a real save in the game is the final test.
@@ -61,7 +61,7 @@ describe('Gen3SaveWriter', () => {
 
     expect(save.skipped).toBe(0)
     expect(save.pokemon).toEqual([
-      expect.objectContaining({ gen3Species: 4, experience: 135, nickname: 'CHARMANDER', isShiny: true, boxSlot: 0, originalTrainerId: TRAINER_ID }),
+      expect.objectContaining({ gen3Species: 4, experience: 135, nickname: 'CHARMANDER', isShiny: true, boxSlot: 0, originalTrainerId: TRAINER_ID, originGame: 4 }),
       expect.objectContaining({ gen3Species: 4, isShiny: false, boxSlot: 31 })
     ])
     expect(boxPosition(31)).toEqual({ box: 2, slot: 2 })

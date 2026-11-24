@@ -1,14 +1,15 @@
-// Moves Pokémon between the FireRed save and the PokeHub hub, like Pokémon HOME:
-// - deliveries: Pokémon moved into the FireRed save on PokeHub are written into free PC box
+// Moves Pokémon between a Gen 3 game's save and the PokeHub hub, like Pokémon HOME:
+// - deliveries: Pokémon moved into the game's save on PokeHub are written into free PC box
 //   slots of the game's own save;
 // - withdrawals: Pokémon the player picks from the PC boxes leave the game's save for the hub.
 // Both return the changed save; the caller loads it into the game, then calls finishTransfer.
 // Until then the transfer stays noted in this browser (transfer-journal.ts), so one cut short
 // is settled the next time the save is read.
 
-import { fireRedApi } from '@/lib/firered-auth.ts'
+import type { GameConnection } from '@/lib/game-connection.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
-import { catchKeyFor, levelFromExperience, nicknameFor, type Gen3Data, type Gen3Species } from './firered-sync.ts'
+import { isFromOtherGame } from './save-games.ts'
+import { catchKeyFor, levelFromExperience, nicknameFor, recordCatch, type Gen3Data, type Gen3Species } from './save-sync.ts'
 import { encodePk3, PALLET_TOWN, personalityFor, randomIvs, type Pk3Move } from './pk3.ts'
 import { BOX_POKEMON_SIZE, Gen3SaveError, readGen3Save, type Gen3Pokemon, type Gen3Save } from './save-reader.ts'
 import { boxPosition, Gen3SaveWriter } from './save-writer.ts'
@@ -39,7 +40,7 @@ export interface DeliveredPokemon extends AwaitingDelivery {
 export interface DeliveryResult {
   save: ArrayBuffer
   delivered: DeliveredPokemon[]
-  // Species FireRed doesn't have (after #386), or no free PC slot left.
+  // Species the game doesn't have (after #386), or no free PC slot left.
   notDelivered: Array<{ pokemon: AwaitingDelivery, reason: string }>
 }
 
@@ -50,8 +51,8 @@ const LAST_GEN3_MOVE = 354
 const TACKLE: Pk3Move = { id: 33, pp: 35 }
 const PK3 = 'pk3'
 
-export function getAwaitingDelivery (): Promise<AwaitingDelivery[]> {
-  return fireRedApi.get<AwaitingDelivery[]>('game/save/deliveries').then((r) => r.data)
+export function getAwaitingDelivery (game: GameConnection): Promise<AwaitingDelivery[]> {
+  return game.api.get<AwaitingDelivery[]>('game/save/deliveries').then((r) => r.data)
 }
 
 export function getGen3Data (): Promise<Gen3Data> {
@@ -59,12 +60,12 @@ export function getGen3Data (): Promise<Gen3Data> {
 }
 
 /**
- * Writes every Pokémon waiting for FireRed into free PC slots and records them as delivered
+ * Writes every Pokémon waiting for the game into free PC slots and records them as delivered
  * on PokeHub. Nothing is recorded when nothing could be written.
  */
-export async function deliverToFireRed (saveFile: ArrayBuffer): Promise<DeliveryResult> {
+export async function deliverToGame (game: GameConnection, saveFile: ArrayBuffer): Promise<DeliveryResult> {
   const save = readGen3Save(saveFile)
-  const [waiting, gen3] = await Promise.all([getAwaitingDelivery(), getGen3Data()])
+  const [waiting, gen3] = await Promise.all([getAwaitingDelivery(game), getGen3Data()])
 
   const writer = new Gen3SaveWriter(saveFile)
   const free = writer.freeSlots()
@@ -78,7 +79,7 @@ export async function deliverToFireRed (saveFile: ArrayBuffer): Promise<Delivery
     const species = speciesById.get(pokemon.speciesId)
 
     if (!species) {
-      notDelivered.push({ pokemon, reason: 'o FireRed não tem essa espécie' })
+      notDelivered.push({ pokemon, reason: `o ${game.name} não tem essa espécie` })
       continue
     }
 
@@ -100,12 +101,12 @@ export async function deliverToFireRed (saveFile: ArrayBuffer): Promise<Delivery
   }
 
   if (delivered.length > 0) {
-    beginTransfer(save, {
+    beginTransfer(game, save, {
       kind: 'deliver',
       deliveries: delivered.map((d) => ({ pokemonId: d.pokemon.id, catchKey: d.catchKey }))
     })
 
-    await recordTransfer(save, fireRedApi.post('game/save/deliveries', {
+    await recordTransfer(game, save, game.api.post('game/save/deliveries', {
       deliveries: delivered.map((d) => ({ pokemonId: d.pokemon.id, catchKey: d.catchKey }))
     }))
   }
@@ -121,7 +122,7 @@ export async function deliverToFireRed (saveFile: ArrayBuffer): Promise<Delivery
  * Takes these PC box Pokémon (by catch key) out of the save and moves them to the hub on
  * PokeHub, keeping their exact bytes so they come back identical.
  */
-export async function withdrawFromFireRed (saveFile: ArrayBuffer, catchKeys: string[]): Promise<ArrayBuffer> {
+export async function withdrawFromGame (game: GameConnection, saveFile: ArrayBuffer, catchKeys: string[]): Promise<ArrayBuffer> {
   const save = readGen3Save(saveFile)
   const gen3 = await getGen3Data()
   const speciesByIndex = new Map(gen3.species.map((s) => [s.gen3Index, s]))
@@ -135,20 +136,26 @@ export async function withdrawFromFireRed (saveFile: ArrayBuffer, catchKeys: str
   })
 
   // PokeHub must know each Pokémon before it can leave the game: recording the catch again is
-  // harmless (same catch key, same Pokémon) and covers ones caught since the last sync.
+  // harmless (same catch key, same Pokémon) and covers ones caught since the last sync. One
+  // from another game that PokeHub never moved here can't leave through this game.
   for (const { pokemon, species, level } of chosen) {
-    await fireRedApi.post('game/save/pokemon', {
+    const id = await recordCatch(game, {
       speciesId: species.speciesId,
       level,
       isShiny: pokemon.isShiny,
       catchKey: catchKeyFor(pokemon),
-      nickname: nicknameFor(pokemon, species.name)
+      nickname: nicknameFor(pokemon, species.name),
+      fromOtherGame: isFromOtherGame(game.slug, pokemon)
     })
+
+    if (id === null) {
+      throw new Gen3SaveError(`${nicknameFor(pokemon, species.name) ?? speciesDisplayName(species.name)} foi capturado em outro jogo e não pode ir para o hub pelo ${game.name}.`)
+    }
   }
 
-  beginTransfer(save, { kind: 'withdraw', catchKeys })
+  beginTransfer(game, save, { kind: 'withdraw', catchKeys })
 
-  await recordTransfer(save, fireRedApi.post('game/save/withdrawals', {
+  await recordTransfer(game, save, game.api.post('game/save/withdrawals', {
     withdrawals: chosen.map(({ pokemon, species, level }) => ({
       catchKey: catchKeyFor(pokemon),
       speciesId: species.speciesId,
@@ -167,11 +174,11 @@ export async function withdrawFromFireRed (saveFile: ArrayBuffer, catchKeys: str
 
 // PokeHub records all of a transfer or none of it, so one it refused (4xx) changed nothing and
 // needs no settling. Without an answer, or on a server error, it may have been recorded.
-async function recordTransfer<T> (save: Gen3Save, request: Promise<T>): Promise<T> {
+async function recordTransfer<T> (game: GameConnection, save: Gen3Save, request: Promise<T>): Promise<T> {
   try {
     return await request
   } catch (error) {
-    if (isAxiosError(error) && error.response && error.response.status < 500) finishTransfer(save)
+    if (isAxiosError(error) && error.response && error.response.status < 500) finishTransfer(game, save)
     throw error
   }
 }

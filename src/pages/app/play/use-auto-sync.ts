@@ -13,8 +13,8 @@ const FAILURE_RETRY_MS = 60_000
 
 export interface UseAutoSyncOptions {
   emulator: RefObject<GbaEmulatorHandle | null>
-  // Each account keeps its own choice in this browser.
-  userId: string
+  // Each game and each account keeps its own choice in this browser, under this key.
+  storageKey: string
   isRunning: boolean
   onSync: (save: ArrayBuffer) => Promise<void>
   // The panel shows this, together with the player's own syncs.
@@ -22,8 +22,7 @@ export interface UseAutoSyncOptions {
 }
 
 // Syncs shortly after each in-game save, while the game is open.
-export function useAutoSync ({ emulator, userId, isRunning, onSync, onOutcome }: UseAutoSyncOptions) {
-  const storageKey = `firered.autoSync.${userId}`
+export function useAutoSync ({ emulator, storageKey, isRunning, onSync, onOutcome }: UseAutoSyncOptions) {
   const [isOn, setIsOn] = useState(() => readChoice(storageKey))
   const lastSynced = useRef<ArrayBuffer | null>(null)
   const sync = useRef(onSync)

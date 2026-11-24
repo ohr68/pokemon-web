@@ -1,6 +1,7 @@
 import { PokemonMini } from '@/components/pokemon/pokemon-mini.tsx'
-import type { AwaitingDelivery, DeliveryResult } from '@/lib/gen3/firered-transfer.ts'
+import type { AwaitingDelivery, DeliveryResult } from '@/lib/gen3/box-transfer.ts'
 import { DeliveryReceipt } from './delivery-receipt.tsx'
+import { useGameConnection } from './game-connection-context.ts'
 
 export interface WaitingPokemonProps {
   waiting: AwaitingDelivery[]
@@ -11,10 +12,11 @@ export interface WaitingPokemonProps {
 
 // The Pokémon on their way into the game, and where the last delivery put them.
 export function WaitingPokemon ({ waiting, delivery, onCloseDelivery }: WaitingPokemonProps) {
+  const game = useGameConnection()
   return (
     <div className='flex flex-col gap-2'>
       <span className='text-sm'>
-        <strong>{waiting.length}</strong> Pokémon aguardando para entrar no FireRed
+        <strong>{waiting.length}</strong> Pokémon aguardando para entrar no {game.name}
       </span>
 
       {waiting.length > 0 && (

@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { isSaveBusy, waitForSave } from '@/lib/gen3/save-lock.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { applyPending, type AppliedPending } from './apply-pending.ts'
+import { useGameConnection } from './game-connection-context.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { awaitingItemsKey, deliveriesQueryKey, saveBackupsQueryKey } from './save-query-keys.ts'
 
@@ -13,20 +14,21 @@ const ON_OPEN_WINDOW_MS = 10_000
 // Applies what's waiting for the game: by itself when the game opens, or when the player asks.
 export function useApplyPending (emulator: RefObject<GbaEmulatorHandle | null>, isRunning: boolean) {
   const queryClient = useQueryClient()
+  const game = useGameConnection()
   const [applied, setApplied] = useState<AppliedPending | null>(null)
   const [isApplying, setIsApplying] = useState(false)
   // Only a game that starts while this panel is here is at its title screen.
   const wasRunning = useRef(isRunning)
 
   const apply = useCallback(async (deadline?: number) => {
-    const game = emulator.current
-    if (!game) return
+    const running = emulator.current
+    if (!running) return
 
     setIsApplying(true)
     const release = await waitForSave()
 
     try {
-      const result = await applyPending(game, deadline)
+      const result = await applyPending(game, running, deadline)
 
       if (result.delivery || result.items) setApplied(result)
       if (result.restarted) toast.success(describeApplied(result))
@@ -39,13 +41,13 @@ export function useApplyPending (emulator: RefObject<GbaEmulatorHandle | null>, 
       release()
       setIsApplying(false)
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: deliveriesQueryKey }),
+        queryClient.invalidateQueries({ queryKey: deliveriesQueryKey(game) }),
         queryClient.invalidateQueries({ queryKey: awaitingItemsKey }),
-        queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey(game) }),
         queryClient.invalidateQueries({ queryKey: ['pokehub'] })
       ])
     }
-  }, [emulator, queryClient])
+  }, [game, emulator, queryClient])
 
   useEffect(() => {
     const justStarted = isRunning && !wasRunning.current

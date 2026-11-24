@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import type { GameConnection } from '@/lib/game-connection.ts'
 import { settlePendingTransfer, TransferSettleError } from '@/lib/gen3/transfer-journal.ts'
 
 /**
@@ -6,9 +7,9 @@ import { settlePendingTransfer, TransferSettleError } from '@/lib/gen3/transfer-
  * back. Returns true when something changed on PokeHub. A network failure is thrown, so the
  * operation that read the save fails too and the note stays for next time.
  */
-export async function settleTransfer (save: ArrayBuffer): Promise<boolean> {
+export async function settleTransfer (game: GameConnection, save: ArrayBuffer): Promise<boolean> {
   try {
-    const settled = await settlePendingTransfer(save)
+    const settled = await settlePendingTransfer(game, save)
     if (!settled || settled.fixed === 0) return false
 
     toast.info(settled.kind === 'withdraw'

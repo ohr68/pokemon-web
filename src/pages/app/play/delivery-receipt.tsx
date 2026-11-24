@@ -1,5 +1,5 @@
 import { CheckCircle2, X } from 'lucide-react'
-import { type DeliveredPokemon } from '@/lib/gen3/firered-transfer.ts'
+import { type DeliveredPokemon } from '@/lib/gen3/box-transfer.ts'
 import { camelCase } from '@/lib/utils.ts'
 
 // Where each Pokémon went: they arrive in the PC, never the party, so they're easy to miss.

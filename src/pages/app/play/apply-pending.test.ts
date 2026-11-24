@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyPending } from './apply-pending.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
+import type { GameConnection } from '@/lib/game-connection.ts'
 
 const mocks = vi.hoisted(() => ({
   waiting: vi.fn(),
@@ -15,8 +16,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/api/pokehub/economy.ts', () => ({ fetchAwaitingItems: mocks.items, markItemsDelivered: mocks.mark }))
 vi.mock('@/lib/gen3/bag.ts', () => ({ addItemsToBag: mocks.bag }))
-vi.mock('@/lib/gen3/firered-sync.ts', () => ({ backUpSave: mocks.backUp }))
-vi.mock('@/lib/gen3/firered-transfer.ts', () => ({ deliverToFireRed: mocks.deliver, getAwaitingDelivery: mocks.waiting }))
+vi.mock('@/lib/gen3/save-sync.ts', () => ({ backUpSave: mocks.backUp }))
+vi.mock('@/lib/gen3/box-transfer.ts', () => ({ deliverToGame: mocks.deliver, getAwaitingDelivery: mocks.waiting }))
 vi.mock('@/lib/gen3/save-reader.ts', () => ({ readGen3Save: () => ({}) }))
 vi.mock('@/lib/gen3/transfer-journal.ts', () => ({ finishTransfer: mocks.finish }))
 vi.mock('./settle-transfer.ts', () => ({ settleTransfer: mocks.settle }))
@@ -30,7 +31,8 @@ function game () {
   return { getSave: vi.fn().mockResolvedValue(before), restoreSave: vi.fn().mockResolvedValue(undefined) }
 }
 
-const run = (g: ReturnType<typeof game>, deadline?: number) => applyPending(g as unknown as GbaEmulatorHandle, deadline)
+const fireRed = { slug: 'firered' } as GameConnection
+const run = (g: ReturnType<typeof game>, deadline?: number) => applyPending(fireRed, g as unknown as GbaEmulatorHandle, deadline)
 
 describe('applyPending', () => {
   beforeEach(() => {
@@ -52,8 +54,8 @@ describe('applyPending', () => {
     expect(mocks.bag).toHaveBeenCalledWith(withPokemon, [item])
     expect(g.restoreSave).toHaveBeenCalledTimes(1)
     expect(g.restoreSave).toHaveBeenCalledWith(withItems)
-    expect(mocks.backUp).toHaveBeenNthCalledWith(1, before)
-    expect(mocks.backUp).toHaveBeenNthCalledWith(2, withItems, 'Depois de uma entrega')
+    expect(mocks.backUp).toHaveBeenNthCalledWith(1, fireRed, before)
+    expect(mocks.backUp).toHaveBeenNthCalledWith(2, fireRed, withItems, 'Depois de uma entrega')
     expect(mocks.mark).toHaveBeenCalledWith(['i'])
     expect(mocks.finish).toHaveBeenCalledTimes(1)
   })
@@ -90,7 +92,7 @@ describe('applyPending', () => {
     g.restoreSave.mockRejectedValue(new Error('restart failed'))
 
     await expect(run(g)).rejects.toThrow('restart failed')
-    expect(mocks.settle).toHaveBeenLastCalledWith(before)
+    expect(mocks.settle).toHaveBeenLastCalledWith(fireRed, before)
     expect(mocks.finish).not.toHaveBeenCalled()
     expect(mocks.mark).not.toHaveBeenCalled()
   })

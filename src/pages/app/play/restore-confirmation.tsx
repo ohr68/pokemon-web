@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button.tsx'
-import type { SaveFileBackup } from '@/lib/gen3/firered-sync.ts'
+import type { SaveFileBackup } from '@/lib/gen3/save-sync.ts'
 import { formatBackupDate } from './backup-row.tsx'
 
 export interface RestoreConfirmationProps {

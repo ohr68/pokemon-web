@@ -5,8 +5,8 @@ import { Gamepad2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
-import { fetchGames } from '@/api/pokehub/games.ts'
-import { completeFireRedSignIn, isFireRedCallback } from '@/lib/firered-auth.ts'
+import { fetchGames, type Game } from '@/api/pokehub/games.ts'
+import { findSignInGame, isGameSignInCallback } from '@/lib/game-connection.ts'
 import { GameCard } from './game-card.tsx'
 
 // The games trainers can play, as the admin set them up.
@@ -14,17 +14,38 @@ export function Games () {
   const navigate = useNavigate()
   const games = useQuery({ queryKey: ['pokehub', 'games'], queryFn: fetchGames })
 
-  // Back from connecting FireRed to PokeHub (its sign-in returns to /play): finish it there.
+  // Back from connecting a game to PokeHub (every game's sign-in returns to /play): finish it
+  // with the game that started it, then go back to that game.
   useEffect(() => {
-    if (!isFireRedCallback()) return
+    if (!isGameSignInCallback() || !games.data) return
 
-    completeFireRedSignIn()
-      .then(() => toast.success('FireRed conectado ao PokeHub.'))
-      .catch(() => toast.error('Não foi possível conectar o FireRed ao PokeHub.'))
-      .finally(() => navigate('/play/firered', { replace: true }))
-  }, [navigate])
+    let cancelled = false
 
-  if (games.isLoading || isFireRedCallback()) {
+    async function finish (list: Game[]) {
+      const game = await findSignInGame(list)
+
+      if (!game) {
+        toast.error('Não foi possível conectar o jogo ao PokeHub. Tente de novo.')
+        navigate('/play', { replace: true })
+        return
+      }
+
+      try {
+        await game.completeSignIn()
+        toast.success(`${game.name} conectado ao PokeHub.`)
+      } catch {
+        toast.error(`Não foi possível conectar o ${game.name} ao PokeHub.`)
+      }
+
+      if (!cancelled) navigate(`/play/${game.slug}`, { replace: true })
+    }
+
+    finish(games.data).catch(() => undefined)
+
+    return () => { cancelled = true }
+  }, [games.data, navigate])
+
+  if (games.isLoading || isGameSignInCallback()) {
     return <PageLoading />
   }
 

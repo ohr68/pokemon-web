@@ -1,3 +1,5 @@
-export const saveBackupsQueryKey = ['firered', 'save-files']
-export const deliveriesQueryKey = ['firered', 'deliveries']
+// Per game, so one game's backups or deliveries never show in another's panel. FireRed's keys
+// are the ones it had before there were other games.
+export const saveBackupsQueryKey = (game: { slug: string }) => [game.slug, 'save-files']
+export const deliveriesQueryKey = (game: { slug: string }) => [game.slug, 'deliveries']
 export const awaitingItemsKey = ['pokehub', 'me', 'items']

@@ -3,12 +3,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Download, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button.tsx'
-import { backUpSave } from '@/lib/gen3/firered-sync.ts'
 import { downloadFile, prepareImportedSave } from '@/lib/gen3/save-import.ts'
 import { waitForSave } from '@/lib/gen3/save-lock.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
+import { backUpSave } from '@/lib/gen3/save-sync.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { DeviceGuide } from './device-guide.tsx'
+import { useGameConnection } from './game-connection-context.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { ImportPreview, type PendingImport } from './import-preview.tsx'
 import { saveBackupsQueryKey } from './save-query-keys.ts'
@@ -21,6 +22,7 @@ export interface SaveImportExportProps {
 // read and write the same raw save file, so a download and an upload cover them.
 export function SaveImportExport ({ emulator }: SaveImportExportProps) {
   const queryClient = useQueryClient()
+  const game = useGameConnection()
   const input = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<PendingImport | null>(null)
   const [isWorking, setIsWorking] = useState(false)
@@ -48,12 +50,12 @@ export function SaveImportExport ({ emulator }: SaveImportExportProps) {
     const release = await waitForSave()
 
     try {
-      await backUpSave(pending.bytes, `Importado: ${pending.fileName}`)
+      await backUpSave(game, pending.bytes, `Importado: ${pending.fileName}`)
 
       if (loadIntoGame && emulator.current) {
         await started
         const current = await emulator.current.getSave().catch(() => null)
-        if (current && isGen3Save(current)) await backUpSave(current)
+        if (current && isGen3Save(current)) await backUpSave(game, current)
         await emulator.current.restoreSave(pending.bytes)
       }
 
@@ -66,7 +68,7 @@ export function SaveImportExport ({ emulator }: SaveImportExportProps) {
     } finally {
       release()
       setIsWorking(false)
-      await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey })
+      await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey(game) })
     }
   }
 
@@ -78,7 +80,7 @@ export function SaveImportExport ({ emulator }: SaveImportExportProps) {
     try {
       await started
       const save = await emulator.current.getSave()
-      downloadFile(save, 'Pokemon FireRed.sav')
+      downloadFile(save, `${game.name}.sav`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível exportar o save.')
     }

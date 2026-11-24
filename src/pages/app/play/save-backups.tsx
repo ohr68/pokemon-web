@@ -1,12 +1,13 @@
 import { useState, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { backUpSave, downloadBackup, listBackups, type SaveFileBackup } from '@/lib/gen3/firered-sync.ts'
+import { backUpSave, downloadBackup, listBackups, type SaveFileBackup } from '@/lib/gen3/save-sync.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
 import { downloadFile } from '@/lib/gen3/save-import.ts'
 import { waitForSave } from '@/lib/gen3/save-lock.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { BackupRow, formatBackupDate } from './backup-row.tsx'
+import { useGameConnection } from './game-connection-context.ts'
 import type { GbaEmulatorHandle } from './gba-emulator.tsx'
 import { RestoreConfirmation } from './restore-confirmation.tsx'
 import { saveBackupsQueryKey } from './save-query-keys.ts'
@@ -15,10 +16,12 @@ export interface SaveBackupsProps {
   emulator: RefObject<GbaEmulatorHandle | null>
 }
 
-// The FireRed save files backed up on PokeHub, and putting one back into the game.
+// The game's save files backed up on PokeHub, and putting one back into the game. Each game
+// lists only its own, so a backup can't be restored into the wrong game.
 export function SaveBackups ({ emulator }: SaveBackupsProps) {
   const queryClient = useQueryClient()
-  const backups = useQuery({ queryKey: saveBackupsQueryKey, queryFn: listBackups })
+  const game = useGameConnection()
+  const backups = useQuery({ queryKey: saveBackupsQueryKey(game), queryFn: () => listBackups(game) })
   const [confirming, setConfirming] = useState<SaveFileBackup | null>(null)
   const [isRestoring, setIsRestoring] = useState(false)
 
@@ -40,11 +43,11 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
         throw error
       })
 
-      if (current && isFireRedSave(current)) {
-        await backUpSave(current)
+      if (current && isGen3Save(current)) {
+        await backUpSave(game, current)
       }
 
-      await emulator.current.restoreSave(await downloadBackup(backup.id))
+      await emulator.current.restoreSave(await downloadBackup(game, backup.id))
 
       toast.success(`Save de ${formatBackupDate(backup.uploadedOnUtc)} restaurado. O jogo reiniciou a partir dele.`)
       setConfirming(null)
@@ -53,14 +56,14 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
     } finally {
       release()
       setIsRestoring(false)
-      await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey })
+      await queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey(game) })
     }
   }
 
   // The backup as a .sav file, to load in another emulator, a flash cart or a cartridge.
   async function handleDownload (backup: SaveFileBackup) {
     try {
-      downloadFile(await downloadBackup(backup.id), `Pokemon FireRed ${fileDate(backup.uploadedOnUtc)}.sav`)
+      downloadFile(await downloadBackup(game, backup.id), `${game.name} ${fileDate(backup.uploadedOnUtc)}.sav`)
     } catch (error) {
       toast.error(getProblem(error)?.detail ?? 'Não foi possível baixar o backup.')
     }
@@ -99,7 +102,7 @@ export function SaveBackups ({ emulator }: SaveBackupsProps) {
   )
 }
 
-function isFireRedSave (bytes: ArrayBuffer) {
+function isGen3Save (bytes: ArrayBuffer) {
   try {
     readGen3Save(bytes)
     return true
