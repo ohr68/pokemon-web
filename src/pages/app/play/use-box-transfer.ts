@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { boxPokemon, getGen3Data, withdrawFromGame } from '@/lib/gen3/box-transfer.ts'
 import { waitForSave } from '@/lib/gen3/save-lock.ts'
+import { readGameSave } from '@/lib/gen3/save-games.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
 import { backUpSave, catchKeyFor, levelFromExperience, nicknameFor } from '@/lib/gen3/save-sync.ts'
 import { boxPosition } from '@/lib/gen3/save-writer.ts'
@@ -37,7 +38,7 @@ export function useBoxTransfer (emulator: RefObject<GbaEmulatorHandle | null>) {
   // save up before anything changes it.
   async function readAndBackUp (): Promise<ArrayBuffer> {
     const save = await emulator.current!.getSave()
-    readGen3Save(save)
+    readGameSave(game.slug, save)
     if (await settleTransfer(game, save)) await refresh()
     await backUpSave(game, save)
     return save
@@ -92,7 +93,7 @@ export function useBoxTransfer (emulator: RefObject<GbaEmulatorHandle | null>) {
   }
 
   const handleReadBoxes = () => run(async () => {
-    const save = readGen3Save(await emulator.current!.getSave())
+    const save = readGameSave(game.slug, await emulator.current!.getSave())
     const gen3 = await getGen3Data()
     const speciesByIndex = new Map(gen3.species.map((s) => [s.gen3Index, s]))
 

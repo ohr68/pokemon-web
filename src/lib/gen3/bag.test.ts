@@ -76,7 +76,27 @@ describe('addItemsToBag', () => {
     expect(result.notAdded[0].reason).toContain('espaço')
   })
 
-  it('refuses a save from another game', () => {
-    expect(() => addItemsToBag(save(0), [item('candy', 68, 'items', 1)])).toThrow('FireRed or LeafGreen')
+  it('refuses an Emerald save', () => {
+    expect(() => addItemsToBag(save(0x5EC0_11D5), [item('candy', 68, 'items', 1)])).toThrow(/Emerald/)
+  })
+
+  it("fills a Ruby save's own pockets, without a key", () => {
+    const ruby = new Uint8Array(0x20000)
+    const view = new DataView(ruby.buffer)
+    for (let id = 0; id < 14; id++) {
+      view.setUint16(id * 0x1000 + 0xFF4, id, true)
+      view.setUint32(id * 0x1000 + 0xFF8, 0x08012025, true)
+      view.setUint32(id * 0x1000 + 0xFFC, 1, true)
+    }
+    view.setUint32(0xAC, 0, true)
+
+    const result = addItemsToBag(ruby.buffer, [item('potion', 13, 'items', 2), item('ball', 4, 'balls', 5)])
+    const after = new DataView(result.save)
+
+    expect(after.getUint16(0x1000 + 0x560, true)).toBe(13)
+    expect(after.getUint16(0x1000 + 0x562, true)).toBe(2)
+    expect(after.getUint16(0x1000 + 0x600, true)).toBe(4)
+    expect(after.getUint16(0x1000 + 0x602, true)).toBe(5)
+    expect(readPocket(result.save, 'items')).toEqual([{ itemId: 13, quantity: 2 }])
   })
 })

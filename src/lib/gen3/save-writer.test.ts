@@ -27,6 +27,7 @@ function emptySave (): ArrayBuffer {
   const trainer = 0xE000 + 5 * 0x1000
   file.set(encodeText('RED', 8), trainer)
   view.setUint32(trainer + 0x0A, TRAINER_ID, true)
+  view.setUint32(trainer + 0xAC, 1, true)
 
   return file.buffer
 }

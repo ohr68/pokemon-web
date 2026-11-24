@@ -1,10 +1,10 @@
 import { Award } from 'lucide-react'
 import { type GameBadges } from '@/api/pokehub/progression.ts'
-import { KANTO_BADGES } from '@/lib/gen3/kanto-badges.ts'
+import { findBadgeSet } from '@/lib/gen3/badges.ts'
 import { cn } from '@/lib/utils.ts'
 import { shortGameName } from '@/lib/game-names.ts'
 
-// Each Kanto badge's color, roughly as in the games; other games' badges use the theme color.
+// Each badge's color, roughly as in the games; unknown games' badges use the theme color.
 const BADGE_COLORS: Record<string, string> = {
   boulder: 'text-stone-400',
   cascade: 'text-sky-400',
@@ -13,16 +13,22 @@ const BADGE_COLORS: Record<string, string> = {
   soul: 'text-fuchsia-400',
   marsh: 'text-yellow-300',
   volcano: 'text-red-500',
-  earth: 'text-lime-500'
+  earth: 'text-lime-500',
+  stone: 'text-stone-400',
+  knuckle: 'text-orange-400',
+  dynamo: 'text-amber-400',
+  heat: 'text-red-500',
+  balance: 'text-rose-300',
+  feather: 'text-sky-300',
+  mind: 'text-fuchsia-400',
+  rain: 'text-blue-400'
 }
 
-const KANTO_CODES = KANTO_BADGES.map((b) => b.code as string)
-
 export function GameBadgeRow ({ game }: { game: GameBadges }) {
-  // Kanto games show the badges in gym order, with the ones still missing.
-  const isKanto = game.badges.every((b) => KANTO_CODES.includes(b.code)) && game.totalBadges === KANTO_CODES.length
-  const slots = isKanto
-    ? KANTO_BADGES.map((b) => ({ code: b.code as string, name: b.name as string, earned: game.badges.find((e) => e.code === b.code) }))
+  // A known region shows its badges in gym order, with the ones still missing.
+  const region = findBadgeSet(game.badges.map((b) => b.code), game.totalBadges)
+  const slots = region
+    ? region.map((b) => ({ code: b.code, name: b.name, earned: game.badges.find((e) => e.code === b.code) }))
     : [
         ...game.badges.map((b) => ({ code: b.code, name: b.name, earned: b })),
         ...Array.from({ length: Math.max(game.totalBadges - game.badges.length, 0) }, (_, i) => ({ code: `missing-${i}`, name: '?', earned: undefined }))

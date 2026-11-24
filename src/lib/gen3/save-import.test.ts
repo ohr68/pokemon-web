@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { FRLG_SAVE_SIZE, prepareImportedSave } from './save-import.ts'
+import { GEN3_SAVE_SIZE, prepareImportedSave } from './save-import.ts'
 import { Gen3SaveError } from './save-reader.ts'
 import { encodeText } from './text.ts'
 
 // A minimal valid save: both copies with their 14 sections; the newer one names its game.
 function save (gameCode: number, extraBytes = 0): ArrayBuffer {
-  const file = new Uint8Array(FRLG_SAVE_SIZE + extraBytes)
+  const file = new Uint8Array(GEN3_SAVE_SIZE + extraBytes)
   const view = new DataView(file.buffer)
 
   for (const [base, index] of [[0, 1], [0xE000, 2]]) {
@@ -28,7 +28,7 @@ describe('prepareImportedSave', () => {
   it('accepts a FireRed/LeafGreen save and summarizes it', () => {
     const prepared = prepareImportedSave(save(1))
 
-    expect(prepared.bytes.byteLength).toBe(FRLG_SAVE_SIZE)
+    expect(prepared.bytes.byteLength).toBe(GEN3_SAVE_SIZE)
     expect(prepared.summary).toEqual({ playerName: 'RED', trainerId: 12345, badges: 0, pokemon: 0 })
     expect(prepared.notes).toEqual([])
   })
@@ -36,7 +36,7 @@ describe('prepareImportedSave', () => {
   it('drops bytes an emulator added after the save', () => {
     const prepared = prepareImportedSave(save(1, 16))
 
-    expect(prepared.bytes.byteLength).toBe(FRLG_SAVE_SIZE)
+    expect(prepared.bytes.byteLength).toBe(GEN3_SAVE_SIZE)
     expect(prepared.notes).toHaveLength(1)
   })
 
@@ -56,8 +56,13 @@ describe('prepareImportedSave', () => {
     expect(prepared.notes[0]).toMatch(/Virtual Console/)
   })
 
-  it('refuses saves from Ruby, Sapphire or Emerald', () => {
-    expect(() => prepareImportedSave(save(0))).toThrow(/Ruby, Sapphire ou Emerald/)
+  it('takes a Ruby/Sapphire save and says which family it is', () => {
+    expect(prepareImportedSave(save(0)).family).toBe('rs')
+    expect(prepareImportedSave(save(1)).family).toBe('frlg')
+  })
+
+  it('refuses an Emerald save', () => {
+    expect(() => prepareImportedSave(save(0x5EC0_11D5))).toThrow(/Emerald/)
   })
 
   it('refuses files too small to be a FireRed save', () => {
@@ -65,6 +70,6 @@ describe('prepareImportedSave', () => {
   })
 
   it('refuses files that are not a Generation III save', () => {
-    expect(() => prepareImportedSave(new ArrayBuffer(FRLG_SAVE_SIZE))).toThrow(/terceira geração/)
+    expect(() => prepareImportedSave(new ArrayBuffer(GEN3_SAVE_SIZE))).toThrow(/terceira geração/)
   })
 })

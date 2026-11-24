@@ -18,7 +18,7 @@ vi.mock('@/api/pokehub/economy.ts', () => ({ fetchAwaitingItems: mocks.items, ma
 vi.mock('@/lib/gen3/bag.ts', () => ({ addItemsToBag: mocks.bag }))
 vi.mock('@/lib/gen3/save-sync.ts', () => ({ backUpSave: mocks.backUp }))
 vi.mock('@/lib/gen3/box-transfer.ts', () => ({ deliverToGame: mocks.deliver, getAwaitingDelivery: mocks.waiting }))
-vi.mock('@/lib/gen3/save-reader.ts', () => ({ readGen3Save: () => ({}) }))
+vi.mock('@/lib/gen3/save-reader.ts', () => ({ readGen3Save: () => ({ layout: { family: 'frlg' } }) }))
 vi.mock('@/lib/gen3/transfer-journal.ts', () => ({ finishTransfer: mocks.finish }))
 vi.mock('./settle-transfer.ts', () => ({ settleTransfer: mocks.settle }))
 

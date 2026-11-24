@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasSaveSupport, isFromOtherGame, readsSaveOf } from './save-games.ts'
+import { ensureSaveFamily, hasSaveSupport, isFromOtherGame, readsSaveOf } from './save-games.ts'
 
 describe('readsSaveOf', () => {
   it('reads a listed game\'s save, in any region', () => {
@@ -34,5 +34,16 @@ describe('hasSaveSupport', () => {
     expect(hasSaveSupport('firered')).toBe(true)
     expect(hasSaveSupport('leafgreen')).toBe(true)
     expect(hasSaveSupport('sandbox')).toBe(false)
+  })
+})
+
+describe('ensureSaveFamily', () => {
+  it('takes a save from the game\'s own family', () => {
+    expect(() => ensureSaveFamily('firered', 'frlg')).not.toThrow()
+    expect(() => ensureSaveFamily('leafgreen', 'frlg')).not.toThrow()
+  })
+
+  it('refuses a Ruby save in FireRed, naming both families', () => {
+    expect(() => ensureSaveFamily('firered', 'rs')).toThrow('Esse save é de Ruby/Sapphire, e este jogo usa saves de FireRed/LeafGreen.')
   })
 })

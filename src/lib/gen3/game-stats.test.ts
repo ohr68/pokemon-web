@@ -19,6 +19,7 @@ function save () {
   }
 
   view.setUint32(0x0A, TRAINER_ID, true)
+  view.setUint32(0xAC, 1, true)
   view.setUint32(0xF20, KEY, true)
   return { file, view }
 }
@@ -48,6 +49,21 @@ describe('readGameStats', () => {
     expect(stats.pokedexOwned).toBe(2)
     expect(stats.pokedexSeen).toBe(6)
     expect(stats.counters).toMatchObject({ steps: 1564, totalBattles: 9, wildBattles: 8, trainerBattles: 1 })
+  })
+
+  it('reads a Ruby save, which keeps money and counters elsewhere and unencrypted', () => {
+    const { file, view } = save()
+    view.setUint32(0xAC, 0, true)
+
+    view.setUint32(0x1000 + 0x490, 3000, true)
+    // Stats start at 0x1540 of the block, which is 0x5C0 into its second section.
+    view.setUint32(0x2000 + 0x5C0 + 5 * 4, 777, true)
+    view.setUint32(0x2000 + 0x5C0 + 10 * 4, 1, true)
+
+    const stats = readGameStats(file.buffer)
+
+    expect(stats.money).toBe(3000)
+    expect(stats.counters).toMatchObject({ steps: 777, hallOfFame: 1 })
   })
 })
 

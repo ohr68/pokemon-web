@@ -28,6 +28,8 @@ function emptySave (): ArrayBuffer {
 
   file.set(encodeText('RED', 8), 0)
   view.setUint32(0x0A, TRAINER_ID, true)
+  // FireRed's game code.
+  view.setUint32(0xAC, 1, true)
 
   return file.buffer
 }
@@ -108,7 +110,6 @@ describe('deliverToGame', () => {
   it('keeps a delivered Pokémon when items go into the same save', async () => {
     api.fireGet.mockResolvedValue({ data: [waiting('a', 7, 'SHELLY')] })
     const save = saveWithFirstSlotTaken()
-    new DataView(save).setUint32(0xAC, 1, true)
 
     const delivery = await deliverToGame(fireRed, save)
     const { save: both } = addItemsToBag(delivery.save, [{ id: 'i', itemId: 13, itemName: 'potion', pocket: 'items', quantity: 3 }])

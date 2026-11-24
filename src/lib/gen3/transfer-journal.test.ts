@@ -28,6 +28,8 @@ function emptySave (): ArrayBuffer {
 
   file.set(encodeText('RED', 8), 0)
   view.setUint32(0x0A, TRAINER_ID, true)
+  // FireRed's game code.
+  view.setUint32(0xAC, 1, true)
 
   return file.buffer
 }

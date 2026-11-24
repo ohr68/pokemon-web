@@ -61,7 +61,15 @@ function encodePokemon (p: TestPokemon, size: 80 | 100): Uint8Array {
   return bytes
 }
 
-function buildSave (options: { trainerId: number, party: TestPokemon[], box: TestPokemon[], saveIndex: number, badges?: number[] }): ArrayBuffer {
+// Where each family keeps the party and the badge flags, written out here so a mistake in
+// layout.ts doesn't hide itself.
+const FAMILIES = {
+  frlg: { gameCode: 1, teamSize: 0x34, team: 0x38, flags: 0xEE0, firstBadge: 0x820 },
+  rs: { gameCode: 0, teamSize: 0x234, team: 0x238, flags: 0x1220, firstBadge: 0x807 }
+}
+
+function buildSave (options: { trainerId: number, party: TestPokemon[], box: TestPokemon[], saveIndex: number, badges?: number[], family?: keyof typeof FAMILIES }): ArrayBuffer {
+  const family = FAMILIES[options.family ?? 'frlg']
   const file = new Uint8Array(0x20000)
   const view = new DataView(file.buffer)
 
@@ -77,16 +85,18 @@ function buildSave (options: { trainerId: number, party: TestPokemon[], box: Tes
   }
 
   view.setUint32(sectionOffset(0) + 0x0A, options.trainerId, true)
+  view.setUint32(sectionOffset(0) + 0xAC, family.gameCode, true)
 
-  // Badge flags 0x820+: byte 0xEE0 + 0x104 of the first save block, which is in section 2.
+  // Each badge is one flag bit, in save block 1 (sections 1 to 4, 3968 bytes each).
   for (const badge of options.badges ?? []) {
-    const offset = 0xEE0 + 0x104
-    file[sectionOffset(1 + Math.floor(offset / 3968)) + (offset % 3968)] |= 1 << badge
+    const flag = family.firstBadge + badge
+    const offset = family.flags + (flag >> 3)
+    file[sectionOffset(1 + Math.floor(offset / 3968)) + (offset % 3968)] |= 1 << (flag & 7)
   }
 
   const team = sectionOffset(1)
-  view.setUint32(team + 0x34, options.party.length, true)
-  options.party.forEach((p, i) => file.set(encodePokemon(p, 100), team + 0x38 + i * 100))
+  view.setUint32(team + family.teamSize, options.party.length, true)
+  options.party.forEach((p, i) => file.set(encodePokemon(p, 100), team + family.team + i * 100))
 
   // PC buffer across sections 5–13 (3968 bytes each, 2000 in the last).
   const pc = new Uint8Array(3968 * 8 + 2000)
@@ -145,6 +155,34 @@ describe('readGen3Save', () => {
     const save = buildSave({ trainerId, saveIndex: 3, party: [], box: [], badges: [0, 1, 7] })
 
     expect(readGen3Save(save).badges).toEqual([true, true, false, false, false, false, false, true])
+  })
+
+  it('reads a Ruby save, whose party and badges sit elsewhere', () => {
+    const save = buildSave({
+      family: 'rs',
+      trainerId,
+      saveIndex: 2,
+      party: [{ personality: 0x1234_5679, trainerId, species: 280, experience: 135, nickname: 'TREECKO', level: 6 }],
+      box: [{ personality: 0x0BAD_CAFE, trainerId, species: 283, experience: 60, nickname: 'MUDKIP' }],
+      badges: [0, 2]
+    })
+
+    const result = readGen3Save(save)
+
+    expect(result.layout.family).toBe('rs')
+    expect(result.pokemon).toEqual([
+      expect.objectContaining({ gen3Species: 280, level: 6, location: 'party' }),
+      expect.objectContaining({ gen3Species: 283, location: 'box' })
+    ])
+    expect(result.badges).toEqual([true, false, true, false, false, false, false, false])
+  })
+
+  it('refuses an Emerald save, whose positions differ again', () => {
+    const save = buildSave({ trainerId, saveIndex: 1, party: [], box: [] })
+    // Emerald writes a random security key where the others write their game code.
+    new DataView(save).setUint32(0xE000 + 3 * 0x1000 + 0xAC, 0x5EC0_11D5, true)
+
+    expect(() => readGen3Save(save)).toThrow(/Emerald/)
   })
 
   it('refuses a file without a valid save', () => {

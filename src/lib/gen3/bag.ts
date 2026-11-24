@@ -1,25 +1,19 @@
-// Adds items to the bag of a FireRed/LeafGreen save. The bag sits in section 1 of the latest
-// copy of the save. Each slot is an item id and a quantity, and the quantity is stored XORed
-// with the save's security key, so an empty slot holds the key itself.
+// Adds items to the bag of a Gen 3 save. The bag sits in section 1 of the latest copy of the
+// save, where each family keeps its pockets (layout.ts). Each slot is an item id and a
+// quantity; FireRed/LeafGreen store the quantity XORed with the save's security key, so an
+// empty slot there holds the key itself.
 
-import { findLatestSlot, FOOTER_CHECKSUM, Gen3SaveError, SECTION_DATA_SIZE } from './save-reader.ts'
+import { securityKey, type BagPocket } from './layout.ts'
+import { findLatestSlot, FOOTER_CHECKSUM, Gen3SaveError, readLayout, SECTION_DATA_SIZE } from './save-reader.ts'
 import { sectionChecksum } from './save-writer.ts'
 
-const GAME_CODE_OFFSET = 0xAC
-const FRLG_GAME_CODE = 1
-const SECURITY_KEY_OFFSET = 0xF20
 const BAG_SECTION = 1
 const SLOT_SIZE = 4
 
 // More than this in one stack isn't something every Gen 3 game can show.
 export const MAX_STACK = 99
 
-export type BagPocket = 'items' | 'balls'
-
-const POCKETS: Record<BagPocket, { offset: number, slots: number }> = {
-  items: { offset: 0x310, slots: 42 },
-  balls: { offset: 0x430, slots: 13 }
-}
+export type { BagPocket }
 
 export interface BagItem {
   id: string
@@ -37,8 +31,8 @@ export interface BagResult<T extends BagItem> {
 
 /** Items already in a pocket, as the game would show them. */
 export function readPocket (file: ArrayBuffer, pocket: BagPocket): Array<{ itemId: number, quantity: number }> {
-  const { view, section, key } = openBag(file)
-  const { offset, slots } = POCKETS[pocket]
+  const { view, section, key, pockets } = openBag(file)
+  const { offset, slots } = pockets[pocket]
   const items: Array<{ itemId: number, quantity: number }> = []
 
   for (let i = 0; i < slots; i++) {
@@ -56,12 +50,12 @@ export function readPocket (file: ArrayBuffer, pocket: BagPocket): Array<{ itemI
  */
 export function addItemsToBag<T extends BagItem> (saveFile: ArrayBuffer, items: T[]): BagResult<T> {
   const file = saveFile.slice(0)
-  const { view, section, key } = openBag(file)
+  const { view, section, key, pockets } = openBag(file)
   const added: T[] = []
   const notAdded: BagResult<T>['notAdded'] = []
 
   for (const item of items) {
-    const pocket = POCKETS[item.pocket as BagPocket]
+    const pocket = pockets[item.pocket as BagPocket]
 
     if (!pocket) {
       notAdded.push({ item, reason: 'esse tipo de item não pode entrar na mochila' })
@@ -111,9 +105,8 @@ function openBag (file: ArrayBuffer) {
   const section = slot.sections.get(BAG_SECTION)
 
   if (trainer === undefined || section === undefined) throw new Gen3SaveError('This save is incomplete.')
-  if (view.getUint32(trainer + GAME_CODE_OFFSET, true) !== FRLG_GAME_CODE) {
-    throw new Gen3SaveError('Items can only be delivered to FireRed or LeafGreen.')
-  }
 
-  return { view, section, key: view.getUint32(trainer + SECURITY_KEY_OFFSET, true) & 0xFFFF }
+  const layout = readLayout(view, trainer)
+
+  return { view, section, key: securityKey(view, trainer, layout) & 0xFFFF, pockets: layout.pockets }
 }

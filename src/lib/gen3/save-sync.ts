@@ -2,9 +2,8 @@ import { isAxiosError } from 'axios'
 import type { GameConnection } from '@/lib/game-connection.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
 import { readGameStats } from './game-stats.ts'
-import { isFromOtherGame } from './save-games.ts'
-import { readGen3Save, type Gen3Pokemon, type Gen3Save } from './save-reader.ts'
-import { KANTO_BADGES } from './kanto-badges.ts'
+import { isFromOtherGame, readGameSave } from './save-games.ts'
+import type { Gen3Pokemon, Gen3Save } from './save-reader.ts'
 
 export interface Gen3Species {
   gen3Index: number
@@ -87,14 +86,15 @@ export async function syncGameSave (
   saveFile: ArrayBuffer,
   onProgress: (progress: SyncProgress) => void
 ): Promise<SyncResult> {
-  const save = readGen3Save(saveFile)
+  const save = readGameSave(game.slug, saveFile)
 
   // Read first, so only a real Gen 3 save gets backed up.
   const backup = await backUpSave(game, saveFile)
 
   // Every badge earned so far; PokeHub records the new ones on the trainer's page.
-  const earnedBadges = KANTO_BADGES.filter((_, i) => save.badges[i])
-  await game.api.put('game/save/badges', { totalBadges: KANTO_BADGES.length, badges: earnedBadges })
+  const regionBadges = save.layout.badges
+  const earnedBadges = regionBadges.filter((_, i) => save.badges[i])
+  await game.api.put('game/save/badges', { totalBadges: regionBadges.length, badges: earnedBadges })
 
   const [{ data: gen3 }, { data: before }] = await Promise.all([
     pokehubApi.get<Gen3Data>('pokedex/species/gen3'),

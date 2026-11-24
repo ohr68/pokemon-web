@@ -1,11 +1,12 @@
-// Reads the Pokémon out of a Generation III save file (FireRed / LeafGreen), following the
-// publicly documented save layout. Written from the format description, not from any
+// Reads the Pokémon out of a Generation III save file (FireRed/LeafGreen or Ruby/Sapphire;
+// layout.ts holds where each keeps things), following the publicly documented save layout. Written from the format description, not from any
 // existing save editor's code.
 //
 // The 128 KB save holds two copies of the game (slots A and B); the game writes them
 // alternately, so the copy with the higher save index is the latest. Each copy is 14
 // sections of 4 KB that the game stores in a rotating order, identified by a footer.
 
+import { GAME_CODE_OFFSET, layoutForGameCode, type Gen3Layout } from './layout.ts'
 import { decodeText } from './text.ts'
 
 export const SECTION_SIZE = 0x1000
@@ -20,15 +21,11 @@ export const FOOTER_CHECKSUM = 0xFF6
 const FOOTER_SIGNATURE = 0xFF8
 const FOOTER_SAVE_INDEX = 0xFFC
 
-// Section 0: trainer info. Section 1 (FireRed/LeafGreen): party. Sections 5–13: PC boxes.
+// Section 0: trainer info. Section 1: party. Sections 5–13: PC boxes. Save block 1 spans
+// sections 1 to 4, read as one; it holds the event flags, where each badge is one bit.
 const TRAINER_SECTION = 0
 const TEAM_SECTION = 1
-// FireRed/LeafGreen keep their event flags in the first save block (sections 1 to 4, read
-// as one), at 0xEE0; the 8 badges are flags 0x820 to 0x827, one bit each.
 const FIRST_SAVE_BLOCK_SECTION = 1
-const FLAGS_OFFSET = 0xEE0
-const FIRST_BADGE_FLAG = 0x820
-const BADGE_COUNT = 8
 export const FIRST_PC_SECTION = 5
 export const LAST_PC_SECTION = 13
 export const LAST_PC_SECTION_DATA_SIZE = 2000
@@ -37,8 +34,6 @@ const PLAYER_NAME_OFFSET = 0x00
 const PLAYER_NAME_SIZE = 8
 const PLAYER_GENDER_OFFSET = 0x08
 const TRAINER_ID_OFFSET = 0x0A
-const TEAM_SIZE_OFFSET = 0x34
-const TEAM_OFFSET = 0x38
 const PARTY_POKEMON_SIZE = 100
 export const BOX_POKEMON_SIZE = 80
 export const PC_POKEMON_OFFSET = 4
@@ -116,7 +111,9 @@ export interface Gen3Save {
   // The player's name as the game stores it (8 bytes, ended with 0xFF), and gender.
   playerName: Uint8Array
   playerIsFemale: boolean
-  // FireRed/LeafGreen's 8 Kanto badges, in gym order (Boulder to Earth): earned or not.
+  // Where this save's family keeps things, told apart by the game code in section 0.
+  layout: Gen3Layout
+  // The region's 8 badges, in gym order: earned or not.
   badges: boolean[]
   pokemon: Gen3Pokemon[]
   // Entries that were eggs or failed their checksum, skipped.
@@ -134,6 +131,7 @@ export function readGen3Save (file: ArrayBuffer): Gen3Save {
   }
 
   const trainer = slot.sections.get(TRAINER_SECTION)!
+  const layout = readLayout(view, trainer)
   const trainerId = view.getUint32(trainer + TRAINER_ID_OFFSET, true)
   const playerName = new Uint8Array(file.slice(trainer + PLAYER_NAME_OFFSET, trainer + PLAYER_NAME_OFFSET + PLAYER_NAME_SIZE))
   const playerIsFemale = view.getUint8(trainer + PLAYER_GENDER_OFFSET) === 1
@@ -152,9 +150,9 @@ export function readGen3Save (file: ArrayBuffer): Gen3Save {
   }
 
   const team = slot.sections.get(TEAM_SECTION)!
-  const teamSize = Math.min(view.getUint32(team + TEAM_SIZE_OFFSET, true), 6)
+  const teamSize = Math.min(view.getUint32(team + layout.teamSizeOffset, true), 6)
   for (let i = 0; i < teamSize; i++) {
-    const start = team + TEAM_OFFSET + i * PARTY_POKEMON_SIZE
+    const start = team + layout.teamOffset + i * PARTY_POKEMON_SIZE
     collect(new Uint8Array(file, start, PARTY_POKEMON_SIZE), 'party')
   }
 
@@ -164,7 +162,7 @@ export function readGen3Save (file: ArrayBuffer): Gen3Save {
     collect(pc.subarray(start, start + BOX_POKEMON_SIZE), 'box', i)
   }
 
-  return { trainerId, playerName, playerIsFemale, badges: readBadges(view, slot), pokemon, skipped }
+  return { trainerId, playerName, playerIsFemale, layout, badges: readBadges(view, slot, layout), pokemon, skipped }
 }
 
 export interface Slot {
@@ -173,12 +171,26 @@ export interface Slot {
   sections: Map<number, number>
 }
 
-function readBadges (view: DataView, slot: Slot): boolean[] {
-  return Array.from({ length: BADGE_COUNT }, (_, i) => {
-    const flag = FIRST_BADGE_FLAG + i
-    const offset = FLAGS_OFFSET + (flag >> 3)
-    const section = slot.sections.get(FIRST_SAVE_BLOCK_SECTION + Math.floor(offset / SECTION_DATA_SIZE))!
-    return ((view.getUint8(section + (offset % SECTION_DATA_SIZE)) >> (flag & 7)) & 1) === 1
+/**
+ * Where the save's family keeps things. Emerald, and anything else with an unknown game code,
+ * isn't read: its positions differ again.
+ */
+export function readLayout (view: DataView, trainerSection: number): Gen3Layout {
+  const layout = layoutForGameCode(view.getUint32(trainerSection + GAME_CODE_OFFSET, true))
+  if (!layout) throw new Gen3SaveError('Esse save é de Emerald ou de outro jogo que o PokeHub ainda não lê.')
+  return layout
+}
+
+/** A byte of save block 1, which spans sections 1 to 4. */
+export function saveBlockOffset (slot: Slot, offset: number): number {
+  return slot.sections.get(FIRST_SAVE_BLOCK_SECTION + Math.floor(offset / SECTION_DATA_SIZE))! + (offset % SECTION_DATA_SIZE)
+}
+
+function readBadges (view: DataView, slot: Slot, layout: Gen3Layout): boolean[] {
+  return layout.badges.map((_, i) => {
+    const flag = layout.firstBadgeFlag + i
+    const at = saveBlockOffset(slot, layout.flagsOffset + (flag >> 3))
+    return ((view.getUint8(at) >> (flag & 7)) & 1) === 1
   })
 }
 

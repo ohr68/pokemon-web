@@ -2,11 +2,12 @@
 // raw file the game writes (.sav, or .srm in RetroArch), but some tools add bytes after it,
 // and the file may be from another Generation III game.
 
+import type { Gen3Family } from './layout.ts'
 import { findLatestSlot, Gen3SaveError, readGen3Save } from './save-reader.ts'
 import { decodeText } from './text.ts'
 
-// FireRed/LeafGreen use 128 KB flash.
-export const FRLG_SAVE_SIZE = 0x20000
+// FireRed/LeafGreen and Ruby/Sapphire use 128 KB flash.
+export const GEN3_SAVE_SIZE = 0x20000
 
 // A 3DS Virtual Console save (the AGB_FIRM NAND save, as GodMode9's agbsave.bin) puts a
 // 512-byte header before the raw save: magic ".SAV", a CMAC signed with the console's own
@@ -14,11 +15,6 @@ export const FRLG_SAVE_SIZE = 0x20000
 const VC_MAGIC = '.SAV'
 const VC_SAVE_START_OFFSET = 0x50
 const VC_SAVE_SIZE_OFFSET = 0x54
-
-// Section 0 records which game wrote the save: 1 for FireRed/LeafGreen, 0 for Ruby/Sapphire,
-// a random key for Emerald.
-const GAME_CODE_OFFSET = 0xAC
-const FRLG_GAME_CODE = 1
 
 export interface SaveSummary {
   playerName: string
@@ -30,13 +26,15 @@ export interface SaveSummary {
 
 export interface PreparedSave {
   bytes: ArrayBuffer
+  // Which games can take it: FireRed/LeafGreen's saves or Ruby/Sapphire's.
+  family: Gen3Family
   summary: SaveSummary
   // What was changed to make it fit, to tell the player.
   notes: string[]
 }
 
 /**
- * Checks an imported file is a FireRed/LeafGreen save and returns it as the game expects
+ * Checks an imported file is a Gen 3 save PokeHub reads and returns it as the game expects
  * it (exactly 128 KB). Throws Gen3SaveError, with a message for the player, when it isn't.
  */
 export function prepareImportedSave (file: ArrayBuffer): PreparedSave {
@@ -48,17 +46,17 @@ export function prepareImportedSave (file: ArrayBuffer): PreparedSave {
     notes.push('Era um save do Virtual Console do 3DS: o cabeçalho do console foi removido.')
   }
 
-  if (file.byteLength < FRLG_SAVE_SIZE) {
+  if (file.byteLength < GEN3_SAVE_SIZE) {
     throw new Gen3SaveError(
-      `Esse arquivo tem ${Math.round(file.byteLength / 1024)} KB, e um save de FireRed/LeafGreen tem 128 KB. ` +
+      `Esse arquivo tem ${Math.round(file.byteLength / 1024)} KB, e um save de Pokémon da terceira geração tem 128 KB. ` +
       'Ele pode ser de outro jogo ou de um formato que não é o save bruto (estados rápidos não servem).'
     )
   }
 
   let bytes = file
-  if (file.byteLength > FRLG_SAVE_SIZE) {
-    bytes = file.slice(0, FRLG_SAVE_SIZE)
-    notes.push(`Os ${file.byteLength - FRLG_SAVE_SIZE} bytes extras que o emulador acrescentou foram descartados.`)
+  if (file.byteLength > GEN3_SAVE_SIZE) {
+    bytes = file.slice(0, GEN3_SAVE_SIZE)
+    notes.push(`Os ${file.byteLength - GEN3_SAVE_SIZE} bytes extras que o emulador acrescentou foram descartados.`)
   }
 
   const slot = findLatestSlot(bytes)
@@ -66,15 +64,12 @@ export function prepareImportedSave (file: ArrayBuffer): PreparedSave {
     throw new Gen3SaveError('Esse arquivo não é um save de Pokémon da terceira geração (ou o jogo nunca foi salvo nele).')
   }
 
-  const gameCode = new DataView(bytes).getUint32(slot.sections.get(0)! + GAME_CODE_OFFSET, true)
-  if (gameCode !== FRLG_GAME_CODE) {
-    throw new Gen3SaveError('Esse save é de Ruby, Sapphire ou Emerald. Aqui só cabem saves de FireRed e LeafGreen.')
-  }
-
+  // Throws, for the player, when it's an Emerald save or another game PokeHub doesn't read.
   const save = readGen3Save(bytes)
 
   return {
     bytes,
+    family: save.layout.family,
     summary: {
       playerName: decodeText(save.playerName),
       trainerId: save.trainerId & 0xFFFF,
