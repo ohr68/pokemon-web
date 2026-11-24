@@ -5,13 +5,11 @@
 interface SaveGame {
   romCode: string
   originGame: number
-  // Shop purchases aren't tied to a game yet, so only one game takes them into its bag.
-  receivesShopItems: boolean
 }
 
 const SAVE_GAMES: Record<string, SaveGame> = {
-  firered: { romCode: 'BPR', originGame: 4, receivesShopItems: true },
-  leafgreen: { romCode: 'BPG', originGame: 5, receivesShopItems: false }
+  firered: { romCode: 'BPR', originGame: 4 },
+  leafgreen: { romCode: 'BPG', originGame: 5 }
 }
 
 /** Whether PokeHub reads this game's save, and the ROM is that game's. */
@@ -36,6 +34,7 @@ export function originGameOf (slug: string): number {
   return game.originGame
 }
 
-export function receivesShopItems (slug: string) {
-  return SAVE_GAMES[slug]?.receivesShopItems ?? false
+/** Whether PokeHub reads this game's save, so shop items can go into its bag. */
+export function hasSaveSupport (slug: string) {
+  return slug in SAVE_GAMES
 }

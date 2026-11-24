@@ -8,6 +8,7 @@ import { env } from '@/env.ts'
 // session and from the other games'.
 
 export interface ConnectedGame {
+  id: string
   slug: string
   clientId: string
   name: string
@@ -35,7 +36,7 @@ export function connectGame (game: ConnectedGame): GameConnection {
   return connection
 }
 
-function createConnection ({ slug, clientId, name }: ConnectedGame): GameConnection {
+function createConnection ({ id, slug, clientId, name }: ConnectedGame): GameConnection {
   // FireRed's sign-in, settings and transfer notes were stored under "firered." before there
   // were other games, so the prefix stays the slug and they carry over.
   const prefix = `${slug}.`
@@ -118,6 +119,7 @@ function createConnection ({ slug, clientId, name }: ConnectedGame): GameConnect
   )
 
   return {
+    id,
     slug,
     clientId,
     name,

@@ -42,7 +42,7 @@ export function useApplyPending (emulator: RefObject<GbaEmulatorHandle | null>, 
       setIsApplying(false)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: deliveriesQueryKey(game) }),
-        queryClient.invalidateQueries({ queryKey: awaitingItemsKey }),
+        queryClient.invalidateQueries({ queryKey: awaitingItemsKey(game) }),
         queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey(game) }),
         queryClient.invalidateQueries({ queryKey: ['pokehub'] })
       ])

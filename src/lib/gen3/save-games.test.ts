@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isFromOtherGame, readsSaveOf } from './save-games.ts'
+import { hasSaveSupport, isFromOtherGame, readsSaveOf } from './save-games.ts'
 
 describe('readsSaveOf', () => {
   it('reads a listed game\'s save, in any region', () => {
@@ -26,5 +26,13 @@ describe('isFromOtherGame', () => {
 
   it('treats every Pokémon as foreign in a game it doesn\'t know', () => {
     expect(isFromOtherGame('sandbox', { originGame: 4 })).toBe(true)
+  })
+})
+
+describe('hasSaveSupport', () => {
+  it('names the games whose bag can take shop items', () => {
+    expect(hasSaveSupport('firered')).toBe(true)
+    expect(hasSaveSupport('leafgreen')).toBe(true)
+    expect(hasSaveSupport('sandbox')).toBe(false)
   })
 })

@@ -81,18 +81,23 @@ export interface AwaitingItem {
   pocket: string
   quantity: number
   purchasedOnUtc: string
+  // The game it was bought for; empty for purchases from before the player chose one.
+  gameId: string | null
+  gameName: string | null
 }
 
 export async function fetchItemOffers (): Promise<ItemOffer[]> {
   return (await pokehubApi.get<ItemOffer[]>('economy/shop/items')).data
 }
 
-export async function buyItemOffer (offerId: string): Promise<{ purchaseId: string, balance: number }> {
-  return (await pokehubApi.post<{ purchaseId: string, balance: number }>(`economy/shop/items/${offerId}/buy`)).data
+// The item goes to this game's bag.
+export async function buyItemOffer (offerId: string, gameId: string): Promise<{ purchaseId: string, balance: number }> {
+  return (await pokehubApi.post<{ purchaseId: string, balance: number }>(`economy/shop/items/${offerId}/buy`, { gameId })).data
 }
 
-export async function fetchAwaitingItems (): Promise<AwaitingItem[]> {
-  return (await pokehubApi.get<AwaitingItem[]>('economy/me/items')).data
+// The items waiting for this game's bag.
+export async function fetchAwaitingItems (gameId: string): Promise<AwaitingItem[]> {
+  return (await pokehubApi.get<AwaitingItem[]>('economy/me/items', { params: { gameId } })).data
 }
 
 export async function markItemsDelivered (purchaseIds: string[]) {

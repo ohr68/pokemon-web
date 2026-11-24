@@ -2,4 +2,5 @@
 // are the ones it had before there were other games.
 export const saveBackupsQueryKey = (game: { slug: string }) => [game.slug, 'save-files']
 export const deliveriesQueryKey = (game: { slug: string }) => [game.slug, 'deliveries']
-export const awaitingItemsKey = ['pokehub', 'me', 'items']
+// Under ['pokehub'], so a purchase in the shop refreshes it.
+export const awaitingItemsKey = (game: { id: string }) => ['pokehub', 'me', 'items', game.id]

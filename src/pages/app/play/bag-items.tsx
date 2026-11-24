@@ -4,6 +4,7 @@ import { Backpack, CheckCircle2, X } from 'lucide-react'
 import { fetchAwaitingItems, type AwaitingItem } from '@/api/pokehub/economy.ts'
 import type { BagResult } from '@/lib/gen3/bag.ts'
 import { itemSprite } from '@/lib/sprites.ts'
+import { useGameConnection } from './game-connection-context.ts'
 import { awaitingItemsKey } from './save-query-keys.ts'
 
 export interface BagItemsProps {
@@ -14,7 +15,8 @@ export interface BagItemsProps {
 
 // Items bought in the shop, waiting to go into the game's bag.
 export function BagItems ({ receipt, onCloseReceipt }: BagItemsProps) {
-  const awaiting = useQuery({ queryKey: awaitingItemsKey, queryFn: fetchAwaitingItems })
+  const game = useGameConnection()
+  const awaiting = useQuery({ queryKey: awaitingItemsKey(game), queryFn: () => fetchAwaitingItems(game.id) })
   const items = awaiting.data ?? []
 
   if (items.length === 0 && !receipt) {

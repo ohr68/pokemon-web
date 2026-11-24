@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchAwaitingItems } from '@/api/pokehub/economy.ts'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs.tsx'
 import { getAwaitingDelivery } from '@/lib/gen3/box-transfer.ts'
-import { receivesShopItems } from '@/lib/gen3/save-games.ts'
 import { listBackups } from '@/lib/gen3/save-sync.ts'
 import { BagItems } from './bag-items.tsx'
 import { useGameConnection } from './game-connection-context.ts'
@@ -30,9 +29,7 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
   const queryClient = useQueryClient()
   const game = useGameConnection()
   const deliveries = useQuery({ queryKey: deliveriesQueryKey(game), queryFn: () => getAwaitingDelivery(game) })
-  // Purchases go to one game's bag until the shop lets the player choose.
-  const hasBag = receivesShopItems(game.slug)
-  const items = useQuery({ queryKey: awaitingItemsKey, queryFn: fetchAwaitingItems, enabled: hasBag })
+  const items = useQuery({ queryKey: awaitingItemsKey(game), queryFn: () => fetchAwaitingItems(game.id) })
   const backups = useQuery({ queryKey: saveBackupsQueryKey(game), queryFn: () => listBackups(game) })
   const warning = useLastSave(emulator, isRunning)
   const { applied, setApplied, isApplying, apply } = useApplyPending(emulator, isRunning)
@@ -43,7 +40,7 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
   }
 
   const pokemonCount = deliveries.data?.length ?? 0
-  const itemCount = hasBag ? items.data?.length ?? 0 : 0
+  const itemCount = items.data?.length ?? 0
 
   return (
     <div className='flex flex-col gap-4'>
@@ -62,7 +59,7 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
       <Tabs defaultValue='pokemon' onValueChange={handleTabChange}>
         <TabsList className='gap-3 overflow-x-auto whitespace-nowrap sm:gap-6'>
           <TabsTrigger value='pokemon'>Pokémon<SaveTabCount value={pokemonCount} highlight /></TabsTrigger>
-          {hasBag && <TabsTrigger value='items'>Mochila<SaveTabCount value={itemCount} highlight /></TabsTrigger>}
+          <TabsTrigger value='items'>Mochila<SaveTabCount value={itemCount} highlight /></TabsTrigger>
           <TabsTrigger value='backups'>Backups<SaveTabCount value={backups.data?.length} /></TabsTrigger>
           <TabsTrigger value='devices'>Aparelhos</TabsTrigger>
         </TabsList>
@@ -75,14 +72,12 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
             onCloseDelivery={() => setApplied((current) => current && { ...current, delivery: null })}
           />
         </SaveTabPanel>
-        {hasBag && (
-          <SaveTabPanel value='items'>
-            <BagItems
-              receipt={applied?.items ?? null}
-              onCloseReceipt={() => setApplied((current) => current && { ...current, items: null })}
-            />
-          </SaveTabPanel>
-        )}
+        <SaveTabPanel value='items'>
+          <BagItems
+            receipt={applied?.items ?? null}
+            onCloseReceipt={() => setApplied((current) => current && { ...current, items: null })}
+          />
+        </SaveTabPanel>
         <SaveTabPanel value='backups'><SaveBackups emulator={emulator} /></SaveTabPanel>
         <SaveTabPanel value='devices'><SaveImportExport emulator={emulator} /></SaveTabPanel>
       </Tabs>

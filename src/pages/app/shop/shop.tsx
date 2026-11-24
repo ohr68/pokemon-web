@@ -4,6 +4,8 @@ import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { CoinAmount } from '@/components/coin-amount.tsx'
 import { fetchItemOffers, fetchShop } from '@/api/pokehub/economy.ts'
+import { fetchGames } from '@/api/pokehub/games.ts'
+import { hasSaveSupport } from '@/lib/gen3/save-games.ts'
 import { useWallet } from '@/hooks/use-wallet.ts'
 import { ShopItemCard } from './shop-item-card.tsx'
 import { ShopOfferCard } from './shop-offer-card.tsx'
@@ -13,7 +15,10 @@ import { ShopOfferCard } from './shop-offer-card.tsx'
 export function Shop () {
   const offers = useQuery({ queryKey: ['pokehub', 'shop'], queryFn: fetchShop })
   const items = useQuery({ queryKey: ['pokehub', 'shop', 'items'], queryFn: fetchItemOffers })
+  const games = useQuery({ queryKey: ['pokehub', 'games'], queryFn: fetchGames })
   const wallet = useWallet()
+  // Items go into a game's bag, so only games whose save PokeHub writes can take them.
+  const bagGames = (games.data ?? []).filter((game) => game.hasRom && hasSaveSupport(game.slug))
 
   if (offers.isLoading || items.isLoading) return <PageLoading />
 
@@ -58,11 +63,11 @@ export function Shop () {
           <section className='flex flex-col gap-3'>
             <div className='flex flex-col gap-1'>
               <h2 className='text-xl font-semibold'>Itens</h2>
-              <p className='text-sm text-muted-foreground'>Vão para a mochila do FireRed: entregue na página do jogo, em Jogar.</p>
+              <p className='text-sm text-muted-foreground'>Vão para a mochila do jogo que você escolher: entregue na página do jogo, em Jogar.</p>
             </div>
             <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
               {items.data?.map((offer) => (
-                <ShopItemCard key={offer.id} offer={offer} balance={wallet.data?.balance ?? 0} />
+                <ShopItemCard key={offer.id} offer={offer} balance={wallet.data?.balance ?? 0} games={bagGames} />
               ))}
             </div>
           </section>
