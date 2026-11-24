@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { GameDexFilter } from '@/hooks/use-game-dex-filter.ts'
 import { cn } from '@/lib/utils.ts'
+import { PokedexSearch } from './pokedex-search.tsx'
 
 export interface GameDexFiltersProps {
   filter: GameDexFilter
@@ -8,15 +9,18 @@ export interface GameDexFiltersProps {
   total?: number
 }
 
-// Filters by game: its own Pokédex, or everything its National Pokédex can hold.
+// Filters by game (its own Pokédex, or everything its National Pokédex can hold), and finds a
+// Pokémon by name or number.
 export function GameDexFilters ({ filter, total }: GameDexFiltersProps) {
-  const { games, selected, isNational, setGame, setNational } = filter
+  const { games, selected, isNational, search, setGame, setNational, setSearch } = filter
   const generations = [...new Set(games.map((game) => game.generation))]
   const hasNational = selected?.nationalCount != null && selected.nationalCount !== selected.speciesCount
 
   return (
     <div className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center gap-3'>
+        <PokedexSearch value={search} onChange={setSearch} />
+
         <label className='flex w-full min-w-0 items-center gap-2 text-sm font-medium sm:w-auto'>
           <span className='shrink-0'>Jogo</span>
           <select

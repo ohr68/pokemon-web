@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { Seo } from '@/components/seo.tsx'
 import { GameDexFilters } from '@/components/pokemon/game-dex-filters.tsx'
 import { PokemonCard } from '@/components/pokemon/pokemon-card.tsx'
@@ -7,7 +7,9 @@ import { PageLoading } from '@/components/page-loading.tsx'
 import { fetchSpeciesPage } from '@/api/pokehub/fetch-species-page.ts'
 import { useGameDexFilter } from '@/hooks/use-game-dex-filter.ts'
 import { useMyProgress } from '@/hooks/use-my-progress.ts'
+import { normalizePokedexSearch } from '@/lib/pokedex-search.ts'
 import { homeSprite } from '@/lib/sprites.ts'
+import { cn } from '@/lib/utils.ts'
 import type { Species } from '@/@types/pokehub.ts'
 import type { TypeSlot } from '@/@types/type-slote.ts'
 
@@ -25,6 +27,7 @@ export function Pokedex () {
   const filter = useGameDexFilter()
   const { isNational } = filter
   const game = filter.selected?.slug
+  const search = normalizePokedexSearch(filter.search)
 
   // One PokeHub request per 100 species, instead of one PokéAPI request per Pokémon.
   const {
@@ -32,13 +35,16 @@ export function Pokedex () {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    isLoading
+    isLoading,
+    isPlaceholderData
   } = useInfiniteQuery({
-    queryKey: ['pokehub', 'species', game ?? 'all', isNational],
+    queryKey: ['pokehub', 'species', game ?? 'all', isNational, search ?? ''],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => fetchSpeciesPage({ page: pageParam, pageSize: PAGE_SIZE, game, national: isNational || undefined }),
+    queryFn: ({ pageParam }) => fetchSpeciesPage({ page: pageParam, pageSize: PAGE_SIZE, game, national: isNational || undefined, search }),
     getNextPageParam: (lastPage) =>
-      lastPage.page * lastPage.pageSize < lastPage.totalCount ? lastPage.page + 1 : undefined
+      lastPage.page * lastPage.pageSize < lastPage.totalCount ? lastPage.page + 1 : undefined,
+    // A new search or game keeps the current list on screen, dimmed, until its results arrive.
+    placeholderData: keepPreviousData
   })
 
   const { data: progress } = useMyProgress()
@@ -70,9 +76,12 @@ export function Pokedex () {
         type='user'
       />
 
-      <GameDexFilters filter={filter} total={data?.pages[0]?.totalCount} />
+      <GameDexFilters filter={filter} total={isPlaceholderData ? undefined : data?.pages[0]?.totalCount} />
 
-      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
+      <div
+        aria-busy={isPlaceholderData}
+        className={cn('grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4', isPlaceholderData && 'opacity-50')}
+      >
         {data?.pages.flatMap(page =>
           page.items.map(species => (
             <PokemonCard
@@ -86,6 +95,12 @@ export function Pokedex () {
           ))
         )}
       </div>
+
+      {!isLoading && !isPlaceholderData && search && data?.pages[0]?.totalCount === 0 && (
+        <p className='py-10 text-center text-sm text-muted-foreground'>
+          Nenhum Pokémon com “{filter.search.trim()}”{filter.selected ? ` em ${filter.selected.name}` : ''}.
+        </p>
+      )}
 
       {(isLoading || isFetchingNextPage) && (
         <PageLoading />
