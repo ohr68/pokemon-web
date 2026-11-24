@@ -73,3 +73,20 @@ describe('Ruby', () => {
     expect(originOf('firered')).toEqual({ originGame: 4, metLocation: 0x58 })
   })
 })
+
+describe('Sapphire', () => {
+  it('reads Ruby/Sapphire saves from its own ROM, and tells its catches from Ruby\'s', () => {
+    expect(readsSaveOf('pokemon-sapphire', 'AXPE')).toBe(true)
+    expect(readsSaveOf('sapphire', 'AXVE')).toBe(false)
+    expect(isFromOtherGame('sapphire', { originGame: 1 })).toBe(false)
+    expect(isFromOtherGame('sapphire', { originGame: 2 })).toBe(true)
+    expect(() => ensureSaveFamily('sapphire', 'rs')).not.toThrow()
+    expect(() => ensureSaveFamily('sapphire', 'frlg')).toThrow()
+  })
+
+  it('moves Pokémon, takes shop items and creates them as met in Littleroot', () => {
+    expect(transfersPokemonOf('sapphire')).toBe(true)
+    expect(takesShopItems('sapphire')).toBe(true)
+    expect(originOf('sapphire')).toEqual({ originGame: 1, metLocation: 0x00 })
+  })
+})

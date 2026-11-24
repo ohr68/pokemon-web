@@ -24,7 +24,8 @@ const LITTLEROOT_TOWN = 0x00
 const SAVE_GAMES: Record<string, SaveGame> = {
   firered: { romCode: 'BPR', originGame: 4, metLocation: PALLET_TOWN, family: 'frlg', transfers: true, items: true },
   leafgreen: { romCode: 'BPG', originGame: 5, metLocation: PALLET_TOWN, family: 'frlg', transfers: true, items: true },
-  ruby: { romCode: 'AXV', originGame: 2, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true }
+  ruby: { romCode: 'AXV', originGame: 2, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true },
+  sapphire: { romCode: 'AXP', originGame: 1, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true }
 }
 
 // The admin form suggests slugs from the name ("Pokémon Ruby" becomes pokemon-ruby), so a
