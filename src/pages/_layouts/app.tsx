@@ -7,6 +7,7 @@ import { Header } from '@/components/header'
 import { LoginScreen } from '@/components/login-screen.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { TrophyNotifications } from '@/components/rewards/trophy-notifications.tsx'
+import { BackToTop } from '@/components/back-to-top.tsx'
 
 export function AppLayout () {
   const navigate = useNavigate()
@@ -53,6 +54,8 @@ export function AppLayout () {
       <div className='flex flex-1 flex-col gap-4 p-4 pt-6 sm:p-8 sm:pt-6'>
         <Outlet />
       </div>
+
+      <BackToTop />
     </div>
   )
 }
