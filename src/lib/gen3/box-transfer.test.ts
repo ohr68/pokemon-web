@@ -107,6 +107,28 @@ describe('deliverToGame', () => {
     expect(delivered?.originGame).toBe(5)
   })
 
+  it('delivers into a Ruby save, as a Pokémon caught in Ruby', async () => {
+    api.fireGet.mockResolvedValue({ data: [waiting('a', 7, null)] })
+    const ruby = { ...fireRed, slug: 'pokemon-ruby', name: 'Ruby (GBA)' } as GameConnection
+    const save = saveWithFirstSlotTaken()
+    // Ruby/Sapphire's game code.
+    new DataView(save).setUint32(0xAC, 0, true)
+
+    const result = await deliverToGame(ruby, save)
+    const delivered = readGen3Save(result.save).pokemon.find((p) => p.boxSlot === 1)
+
+    expect(readGen3Save(result.save).layout.family).toBe('rs')
+    expect(delivered?.originGame).toBe(2)
+  })
+
+  it('refuses to deliver a FireRed save into Ruby', async () => {
+    api.fireGet.mockResolvedValue({ data: [waiting('a', 7, null)] })
+    const ruby = { ...fireRed, slug: 'pokemon-ruby', name: 'Ruby (GBA)' } as GameConnection
+
+    await expect(deliverToGame(ruby, saveWithFirstSlotTaken())).rejects.toThrow(/Ruby\/Sapphire/)
+    expect(api.firePost).not.toHaveBeenCalled()
+  })
+
   it('keeps a delivered Pokémon when items go into the same save', async () => {
     api.fireGet.mockResolvedValue({ data: [waiting('a', 7, 'SHELLY')] })
     const save = saveWithFirstSlotTaken()

@@ -16,7 +16,7 @@ import { awaitingItemsKey, deliveriesQueryKey, saveBackupsQueryKey } from './sav
 import { SaveTabCount } from './save-tab-count.tsx'
 import { SaveTabPanel } from './save-tab-panel.tsx'
 import { useApplyPending } from './use-apply-pending.ts'
-import { writesSaveOf } from '@/lib/gen3/save-games.ts'
+import { takesShopItems, transfersPokemonOf } from '@/lib/gen3/save-games.ts'
 
 export interface SaveToolsProps {
   emulator: RefObject<GbaEmulatorHandle | null>
@@ -30,9 +30,10 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
   const queryClient = useQueryClient()
   const game = useGameConnection()
   const deliveries = useQuery({ queryKey: deliveriesQueryKey(game), queryFn: () => getAwaitingDelivery(game) })
-  // A game PokeHub only reads gets backups and devices; nothing goes into or out of its save.
-  const writes = writesSaveOf(game.slug)
-  const items = useQuery({ queryKey: awaitingItemsKey(game), queryFn: () => fetchAwaitingItems(game.id), enabled: writes })
+  // What PokeHub may change in this game's save: Pokémon moving in and out, and shop items.
+  const transfers = transfersPokemonOf(game.slug)
+  const hasBag = takesShopItems(game.slug)
+  const items = useQuery({ queryKey: awaitingItemsKey(game), queryFn: () => fetchAwaitingItems(game.id), enabled: hasBag })
   const backups = useQuery({ queryKey: saveBackupsQueryKey(game), queryFn: () => listBackups(game) })
   const warning = useLastSave(emulator, isRunning)
   const { applied, setApplied, isApplying, apply } = useApplyPending(emulator, isRunning)
@@ -43,11 +44,11 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
   }
 
   const pokemonCount = deliveries.data?.length ?? 0
-  const itemCount = writes ? items.data?.length ?? 0 : 0
+  const itemCount = hasBag ? items.data?.length ?? 0 : 0
 
   return (
     <div className='flex flex-col gap-4'>
-      {writes && pokemonCount + itemCount > 0 && (
+      {transfers && pokemonCount + itemCount > 0 && (
         <PendingBanner
           pokemonCount={pokemonCount}
           itemCount={itemCount}
@@ -62,13 +63,13 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
       <Tabs defaultValue='pokemon' onValueChange={handleTabChange}>
         <TabsList className='gap-3 sm:gap-6'>
           <TabsTrigger value='pokemon'>Pokémon<SaveTabCount value={pokemonCount} highlight /></TabsTrigger>
-          {writes && <TabsTrigger value='items'>Mochila<SaveTabCount value={itemCount} highlight /></TabsTrigger>}
+          {hasBag && <TabsTrigger value='items'>Mochila<SaveTabCount value={itemCount} highlight /></TabsTrigger>}
           <TabsTrigger value='backups'>Backups<SaveTabCount value={backups.data?.length} /></TabsTrigger>
           <TabsTrigger value='devices'>Aparelhos</TabsTrigger>
         </TabsList>
 
         <SaveTabPanel value='pokemon'>
-          {writes
+          {transfers
             ? (
               <PokemonTransfer
                 emulator={emulator}
@@ -84,7 +85,7 @@ export function SaveTools ({ emulator, isRunning, isElsewhere }: SaveToolsProps)
               </p>
               )}
         </SaveTabPanel>
-        {writes && (
+        {hasBag && (
           <SaveTabPanel value='items'>
             <BagItems
               receipt={applied?.items ?? null}

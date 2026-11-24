@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ensureSaveFamily, ensureWritable, hasSaveSupport, isFromOtherGame, readsSaveOf, writesSaveOf } from './save-games.ts'
+import { ensureSaveFamily, ensureTransfers, hasSaveSupport, isFromOtherGame, originOf, readsSaveOf, takesShopItems, transfersPokemonOf } from './save-games.ts'
 
 describe('readsSaveOf', () => {
   it('reads a listed game\'s save, in any region', () => {
@@ -53,17 +53,23 @@ describe('Ruby', () => {
     expect(readsSaveOf('ruby', 'AXVE')).toBe(true)
     expect(readsSaveOf('ruby', 'BPRE')).toBe(false)
     expect(readsSaveOf('pokemon-ruby', 'AXVE')).toBe(true)
-    expect(writesSaveOf('pokemon-firered')).toBe(true)
+    expect(takesShopItems('pokemon-firered')).toBe(true)
     expect(isFromOtherGame('ruby', { originGame: 2 })).toBe(false)
     expect(isFromOtherGame('ruby', { originGame: 4 })).toBe(true)
     expect(() => ensureSaveFamily('ruby', 'rs')).not.toThrow()
     expect(() => ensureSaveFamily('ruby', 'frlg')).toThrow()
   })
 
-  it('is only read for now: nothing is written into its save', () => {
-    expect(writesSaveOf('ruby')).toBe(false)
-    expect(writesSaveOf('firered')).toBe(true)
-    expect(() => ensureWritable('ruby')).toThrow(/só lê/)
-    expect(() => ensureWritable('leafgreen')).not.toThrow()
+  it('moves Pokémon in and out, but takes no shop items until its bag is confirmed', () => {
+    expect(transfersPokemonOf('ruby')).toBe(true)
+    expect(() => ensureTransfers('ruby')).not.toThrow()
+    expect(takesShopItems('ruby')).toBe(false)
+    expect(takesShopItems('firered')).toBe(true)
+    expect(() => ensureTransfers('sandbox')).toThrow(/nenhum Pokémon/)
+  })
+
+  it('creates Pokémon as met in its own region', () => {
+    expect(originOf('ruby')).toEqual({ originGame: 2, metLocation: 0x00 })
+    expect(originOf('firered')).toEqual({ originGame: 4, metLocation: 0x58 })
   })
 })

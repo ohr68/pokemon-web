@@ -8,9 +8,9 @@
 
 import type { GameConnection } from '@/lib/game-connection.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
-import { ensureWritable, isFromOtherGame, originGameOf, readGameSave } from './save-games.ts'
+import { ensureTransfers, isFromOtherGame, originOf, readGameSave } from './save-games.ts'
 import { catchKeyFor, levelFromExperience, nicknameFor, recordCatch, type Gen3Data, type Gen3Species } from './save-sync.ts'
-import { encodePk3, PALLET_TOWN, personalityFor, randomIvs, type Pk3Move } from './pk3.ts'
+import { encodePk3, personalityFor, randomIvs, type Pk3Move } from './pk3.ts'
 import { BOX_POKEMON_SIZE, Gen3SaveError, type Gen3Pokemon, type Gen3Save } from './save-reader.ts'
 import { boxPosition, Gen3SaveWriter } from './save-writer.ts'
 import { beginTransfer, finishTransfer } from './transfer-journal.ts'
@@ -64,7 +64,7 @@ export function getGen3Data (): Promise<Gen3Data> {
  * on PokeHub. Nothing is recorded when nothing could be written.
  */
 export async function deliverToGame (game: GameConnection, saveFile: ArrayBuffer): Promise<DeliveryResult> {
-  ensureWritable(game.slug)
+  ensureTransfers(game.slug)
   const save = readGameSave(game.slug, saveFile)
   const [waiting, gen3] = await Promise.all([getAwaitingDelivery(game), getGen3Data()])
 
@@ -124,7 +124,7 @@ export async function deliverToGame (game: GameConnection, saveFile: ArrayBuffer
  * PokeHub, keeping their exact bytes so they come back identical.
  */
 export async function withdrawFromGame (game: GameConnection, saveFile: ArrayBuffer, catchKeys: string[]): Promise<ArrayBuffer> {
-  ensureWritable(game.slug)
+  ensureTransfers(game.slug)
   const save = readGameSave(game.slug, saveFile)
   const gen3 = await getGen3Data()
   const speciesByIndex = new Map(gen3.species.map((s) => [s.gen3Index, s]))
@@ -224,9 +224,8 @@ function newPk3 (
     moves: movesAtLevel(species, pokemon.level, ppByMove),
     ivs: randomIvs(),
     metLevel: pokemon.level,
-    metLocation: PALLET_TOWN,
-    // Met in this game, so syncing it here counts it as this game's.
-    originGame: originGameOf(game.slug)
+    // Met in this game, in a town of its region, so syncing it here counts it as this game's.
+    ...originOf(game.slug)
   })
 }
 

@@ -25,8 +25,6 @@ const HAS_SPECIES = 0x02
 
 // Origins: where and how the Pokémon was met.
 const POKE_BALL = 4
-// FireRed/LeafGreen number Kanto places after Hoenn's; 0x58 is Pallet Town.
-export const PALLET_TOWN = 0x58
 
 export interface Pk3Move {
   id: number
