@@ -1,7 +1,7 @@
 import { fetchAwaitingItems, markItemsDelivered, type AwaitingItem } from '@/api/pokehub/economy.ts'
 import { addItemsToBag, type BagResult } from '@/lib/gen3/bag.ts'
 import { deliverToGame, getAwaitingDelivery, type DeliveryResult } from '@/lib/gen3/box-transfer.ts'
-import { readGameSave } from '@/lib/gen3/save-games.ts'
+import { readGameSave, writesSaveOf } from '@/lib/gen3/save-games.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
 import { backUpSave } from '@/lib/gen3/save-sync.ts'
 import { finishTransfer } from '@/lib/gen3/transfer-journal.ts'
@@ -24,6 +24,9 @@ const NOTHING: AppliedPending = { delivery: null, items: null, restarted: false,
  * nothing, so a slow answer can't restart a game the player has started playing.
  */
 export async function applyPending (game: GameConnection, emulator: GbaEmulatorHandle, deadline?: number): Promise<AppliedPending> {
+  // A game PokeHub only reads keeps them waiting.
+  if (!writesSaveOf(game.slug)) return NOTHING
+
   const before = await emulator.getSave()
   readGameSave(game.slug, before)
   await settleTransfer(game, before)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ensureSaveFamily, hasSaveSupport, isFromOtherGame, readsSaveOf } from './save-games.ts'
+import { ensureSaveFamily, ensureWritable, hasSaveSupport, isFromOtherGame, readsSaveOf, writesSaveOf } from './save-games.ts'
 
 describe('readsSaveOf', () => {
   it('reads a listed game\'s save, in any region', () => {
@@ -45,5 +45,25 @@ describe('ensureSaveFamily', () => {
 
   it('refuses a Ruby save in FireRed, naming both families', () => {
     expect(() => ensureSaveFamily('firered', 'rs')).toThrow('Esse save é de Ruby/Sapphire, e este jogo usa saves de FireRed/LeafGreen.')
+  })
+})
+
+describe('Ruby', () => {
+  it('is read from its own ROM and family, and marks its catches as Ruby\'s', () => {
+    expect(readsSaveOf('ruby', 'AXVE')).toBe(true)
+    expect(readsSaveOf('ruby', 'BPRE')).toBe(false)
+    expect(readsSaveOf('pokemon-ruby', 'AXVE')).toBe(true)
+    expect(writesSaveOf('pokemon-firered')).toBe(true)
+    expect(isFromOtherGame('ruby', { originGame: 2 })).toBe(false)
+    expect(isFromOtherGame('ruby', { originGame: 4 })).toBe(true)
+    expect(() => ensureSaveFamily('ruby', 'rs')).not.toThrow()
+    expect(() => ensureSaveFamily('ruby', 'frlg')).toThrow()
+  })
+
+  it('is only read for now: nothing is written into its save', () => {
+    expect(writesSaveOf('ruby')).toBe(false)
+    expect(writesSaveOf('firered')).toBe(true)
+    expect(() => ensureWritable('ruby')).toThrow(/só lê/)
+    expect(() => ensureWritable('leafgreen')).not.toThrow()
   })
 })

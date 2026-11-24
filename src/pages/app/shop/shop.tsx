@@ -5,7 +5,7 @@ import { PageLoading } from '@/components/page-loading.tsx'
 import { CoinAmount } from '@/components/coin-amount.tsx'
 import { fetchItemOffers, fetchShop } from '@/api/pokehub/economy.ts'
 import { fetchGames } from '@/api/pokehub/games.ts'
-import { hasSaveSupport } from '@/lib/gen3/save-games.ts'
+import { writesSaveOf } from '@/lib/gen3/save-games.ts'
 import { useWallet } from '@/hooks/use-wallet.ts'
 import { ShopItemCard } from './shop-item-card.tsx'
 import { ShopOfferCard } from './shop-offer-card.tsx'
@@ -18,7 +18,7 @@ export function Shop () {
   const games = useQuery({ queryKey: ['pokehub', 'games'], queryFn: fetchGames })
   const wallet = useWallet()
   // Items go into a game's bag, so only games whose save PokeHub writes can take them.
-  const bagGames = (games.data ?? []).filter((game) => game.hasRom && hasSaveSupport(game.slug))
+  const bagGames = (games.data ?? []).filter((game) => game.hasRom && writesSaveOf(game.slug))
 
   if (offers.isLoading || items.isLoading) return <PageLoading />
 
