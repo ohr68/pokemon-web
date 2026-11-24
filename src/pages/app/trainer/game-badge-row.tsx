@@ -2,6 +2,7 @@ import { Award } from 'lucide-react'
 import { type GameBadges } from '@/api/pokehub/progression.ts'
 import { KANTO_BADGES } from '@/lib/gen3/kanto-badges.ts'
 import { cn } from '@/lib/utils.ts'
+import { shortGameName } from '@/lib/game-names.ts'
 
 // Each Kanto badge's color, roughly as in the games; other games' badges use the theme color.
 const BADGE_COLORS: Record<string, string> = {
@@ -30,7 +31,7 @@ export function GameBadgeRow ({ game }: { game: GameBadges }) {
   return (
     <div className='flex flex-col gap-3 rounded-2xl border p-5'>
       <div className='flex items-baseline justify-between'>
-        <span className='font-semibold'>{game.gameName}</span>
+        <span className='font-semibold'>{shortGameName(game.gameName)}</span>
         <span className='text-sm text-muted-foreground'>{game.badges.length} de {game.totalBadges}</span>
       </div>
       <div className='grid grid-cols-4 gap-3 sm:grid-cols-8'>

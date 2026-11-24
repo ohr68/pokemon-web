@@ -1,4 +1,5 @@
 import type { Trophy } from '@/api/pokehub/progression.ts'
+import { shortGameName } from '@/lib/game-names.ts'
 
 export interface TrophySection {
   key: string
@@ -28,7 +29,7 @@ export function countEarned (trophies: Trophy[]) {
 // Where a trophy belongs, for a notification to name it. General trophies have no place.
 export function trophyPlace (trophy: Trophy) {
   if (trophy.isCrossGame) return 'Entre jogos'
-  if (trophy.gameId) return trophy.gameName ?? 'Jogo'
+  if (trophy.gameId) return trophy.gameName ? shortGameName(trophy.gameName) : 'Jogo'
   if (trophy.isSpecific) return 'Hub'
   return null
 }
@@ -55,7 +56,7 @@ export function groupTrophies (trophies: Trophy[]): TrophyTab[] {
     .map((gameId) => {
       const own = inGames.filter((t) => t.gameId === gameId)
 
-      return createTab(gameId, own[0].gameName ?? 'Jogo', [
+      return createTab(gameId, own[0].gameName ? shortGameName(own[0].gameName) : 'Jogo', [
         { key: 'goals', title: 'Objetivos do jogo', trophies: own.filter((t) => !t.isSpecific) },
         { key: 'specific', title: 'Especiais', trophies: own.filter((t) => t.isSpecific) }
       ])

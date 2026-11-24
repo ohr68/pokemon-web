@@ -8,6 +8,7 @@ import { buyItemOffer, type ItemOffer } from '@/api/pokehub/economy.ts'
 import type { Game } from '@/api/pokehub/games.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
 import { itemSprite } from '@/lib/sprites.ts'
+import { shortGameName } from '@/lib/game-names.ts'
 
 export interface ShopItemCardProps {
   offer: ItemOffer
@@ -31,7 +32,7 @@ export function ShopItemCard ({ offer, balance, games }: ShopItemCardProps) {
     setIsBuying(true)
     try {
       const result = await buyItemOffer(offer.id, game.id)
-      toast.success(`${offer.itemName} comprado para o ${game.name}! Saldo: ${result.balance} moedas.`, {
+      toast.success(`${offer.itemName} comprado para o ${shortGameName(game.name)}! Saldo: ${result.balance} moedas.`, {
         action: { label: 'Entregar', onClick: () => navigate(`/play/${game.slug}`) }
       })
       setConfirming(false)
@@ -67,10 +68,10 @@ export function ShopItemCard ({ offer, balance, games }: ShopItemCardProps) {
                 disabled={isBuying}
                 className='h-9 w-full rounded-md border border-input bg-background px-2 text-sm'
               >
-                {games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                {games.map((g) => <option key={g.id} value={g.id}>{shortGameName(g.name)}</option>)}
               </select>
               )
-            : <strong>{game.name}</strong>}
+            : <strong>{shortGameName(game.name)}</strong>}
         </label>
       )}
       {confirming

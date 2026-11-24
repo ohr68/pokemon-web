@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { OwnedPokemon, Save } from '@/@types/pokehub.ts'
+import { shortGameName } from '@/lib/game-names.ts'
 
 const HUB = 'hub'
 
@@ -24,7 +25,7 @@ export function usePokemonLocationFilter (pokemon: OwnedPokemon[] | undefined, s
       { value: null, label: 'Todos', count: all.length },
       ...(saves ?? []).map((save) => ({
         value: save.gameId,
-        label: save.gameName,
+        label: shortGameName(save.gameName),
         count: all.filter((p) => p.saveId === save.id).length
       })),
       { value: HUB, label: 'Hub', count: all.filter((p) => p.saveId === null).length }

@@ -1,6 +1,7 @@
 import { Gamepad2 } from 'lucide-react'
 import { type PlayerGameStats } from '@/api/pokehub/progression.ts'
 import { Headline } from './game-stats-headline.tsx'
+import { shortGameName } from '@/lib/game-names.ts'
 
 // The counters worth showing, in order. A game that doesn't report one just skips it.
 const COUNTER_LABELS: Array<[string, string]> = [
@@ -23,7 +24,7 @@ export function GameStatsCard ({ game }: { game: PlayerGameStats }) {
   return (
     <div className='flex flex-col gap-4 rounded-xl border bg-card p-5'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <span className='flex items-center gap-2 font-semibold'><Gamepad2 className='size-5' /> {game.gameName}</span>
+        <span className='flex items-center gap-2 font-semibold'><Gamepad2 className='size-5' /> {shortGameName(game.gameName)}</span>
         <span className='text-xs text-muted-foreground'>Atualizado em {new Date(game.updatedOnUtc).toLocaleString()}</span>
       </div>
 

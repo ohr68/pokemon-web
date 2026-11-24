@@ -1,6 +1,7 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
 import { UserManager, WebStorageStateStore, type User } from 'oidc-client-ts'
 import { env } from '@/env.ts'
+import { shortGameName } from '@/lib/game-names.ts'
 
 // Each game on the PokeHub platform signs players in with its own client (game-firered, say).
 // The game API only accepts tokens issued to a registered game, which is how PokeHub knows
@@ -122,7 +123,8 @@ function createConnection ({ id, slug, clientId, name }: ConnectedGame): GameCon
     id,
     slug,
     clientId,
-    name,
+    // How the save panel's messages name the game.
+    name: shortGameName(name),
     userManager,
     api,
     getUser,

@@ -5,6 +5,7 @@ import { MovePokemonMenu } from './move-pokemon-menu.tsx'
 import { NicknameEditor } from './nickname-editor.tsx'
 import { OwnedPokemonArt } from './owned-pokemon-art.tsx'
 import { ReleasePokemonButton } from './release-pokemon-button.tsx'
+import { shortGameName } from '@/lib/game-names.ts'
 
 export interface OwnedPokemonCardProps {
   pokemon: OwnedPokemon
@@ -39,8 +40,8 @@ export function OwnedPokemonCard ({ pokemon, saves }: OwnedPokemonCardProps) {
         {!isInHub && (
           <p className='text-xs text-muted-foreground'>
             {pokemon.isAwaitingDelivery
-              ? `Waiting to go into ${pokemon.gameName}: open the game to receive it, or move it back to the hub.`
-              : `In ${pokemon.gameName}: release it there, or send it to the hub from inside the game to trade it.`}
+              ? `Waiting to go into ${shortGameName(pokemon.gameName ?? '')}: open the game to receive it, or move it back to the hub.`
+              : `In ${shortGameName(pokemon.gameName ?? '')}: release it there, or send it to the hub from inside the game to trade it.`}
           </p>
         )}
 

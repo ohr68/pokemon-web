@@ -15,6 +15,7 @@ import { getTypeStyle } from '@/lib/pokemon-types.ts'
 import { homeSprite } from '@/lib/sprites.ts'
 import { camelCase, cn } from '@/lib/utils.ts'
 import { GameStatusCard } from './game-status-card.tsx'
+import { shortGameName } from '@/lib/game-names.ts'
 
 // One of the trainer's own Pokémon: above all, how it is in each game it has been in.
 export function OwnedPokemonDetails () {
@@ -84,7 +85,7 @@ export function OwnedPokemonDetails () {
 
             <span className='flex items-center gap-2 text-sm'>
               {isInHub ? <House className='size-4' /> : <Gamepad2 className='size-4' />}
-              {isInHub ? 'No hub do PokeHub' : pokemon.isAwaitingDelivery ? `Aguardando entrar em ${pokemon.gameName}` : `Em ${pokemon.gameName}`}
+              {isInHub ? 'No hub do PokeHub' : pokemon.isAwaitingDelivery ? `Aguardando entrar em ${shortGameName(pokemon.gameName ?? '')}` : `Em ${shortGameName(pokemon.gameName ?? '')}`}
             </span>
 
             <div className='mt-auto flex flex-col gap-2 border-t pt-4'>

@@ -2,6 +2,7 @@ import { Gamepad2 } from 'lucide-react'
 import type { PokemonGameStatus } from '@/@types/pokehub.ts'
 import { cn } from '@/lib/utils.ts'
 import { BattleDetails } from './battle-details.tsx'
+import { shortGameName } from '@/lib/game-names.ts'
 
 export function GameStatusCard ({ game }: { game: PokemonGameStatus }) {
   const place = game.isAwaitingDelivery ? 'Aguardando entrega' : game.isHere ? 'Está aqui agora' : 'Já passou por aqui'
@@ -10,7 +11,7 @@ export function GameStatusCard ({ game }: { game: PokemonGameStatus }) {
     <article className='flex flex-col gap-4 rounded-xl border bg-card p-5'>
       <header className='flex flex-wrap items-center justify-between gap-2'>
         <span className='flex items-center gap-2 font-semibold'>
-          <Gamepad2 className='size-5' /> {game.gameName}
+          <Gamepad2 className='size-5' /> {shortGameName(game.gameName)}
           {game.level !== null && <span className='text-sm font-normal text-muted-foreground'>Nv. {game.level}</span>}
         </span>
         <span className={cn(

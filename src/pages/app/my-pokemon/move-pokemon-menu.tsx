@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu.tsx'
 import { getProblem } from '@/lib/pokehub-api.ts'
+import { shortGameName } from '@/lib/game-names.ts'
 
 export interface MovePokemonMenuProps {
   pokemon: OwnedPokemon
@@ -29,7 +30,7 @@ export function MovePokemonMenu ({ pokemon, speciesName, saves }: MovePokemonMen
   const move = useMutation({
     mutationFn: movePokemon,
     onSuccess: async (_, { saveId }) => {
-      const destination = saveId === null ? 'the hub' : saves.find((s) => s.id === saveId)?.gameName
+      const destination = saveId === null ? 'the hub' : shortGameName(saves.find((s) => s.id === saveId)?.gameName ?? '')
       toast.success(`${pokemon.nickname ?? speciesName} moved to ${destination}.`)
       await refresh()
     },
@@ -57,7 +58,7 @@ export function MovePokemonMenu ({ pokemon, speciesName, saves }: MovePokemonMen
                 disabled={!existsInGame}
                 onClick={() => move.mutate({ pokemonId: pokemon.id, saveId: save.id })}
               >
-                <Gamepad2 className='size-4' /> {save.gameName}
+                <Gamepad2 className='size-4' /> {shortGameName(save.gameName)}
                 {!existsInGame && <span className='ml-auto pl-3 text-xs'>Not in this game</span>}
               </DropdownMenuItem>
             )
