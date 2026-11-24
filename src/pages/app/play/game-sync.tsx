@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button.tsx'
@@ -27,7 +27,17 @@ export interface GameSyncProps {
 // below it (transfers, the bag, backups, settings) works on this game only.
 export function GameSync ({ game: details, emulator, isRunning, isElsewhere }: GameSyncProps) {
   const game = connectGame(details)
-  const user = useGameUser(game)
+  const { user, isChecked } = useGameUser(game)
+  const [isConnecting, setIsConnecting] = useState(false)
+
+  // Not connected yet: connect by itself as the page opens, before the game can start. Once per
+  // tab; if Keycloak says no, the button below is there.
+  useEffect(() => {
+    if (!isChecked || user || isRunning || !game.canAutoConnect()) return
+
+    setIsConnecting(true)
+    game.autoConnect().catch(() => setIsConnecting(false))
+  }, [isChecked, user, isRunning, game])
   const { progress, result, outcome, setOutcome, handleSync, syncInBackground, clearLeftGame } = useGameSync(game, emulator, user, isRunning)
   // Shared with the Backups tab: the status falls back on it until the first sync here.
   const backups = useQuery({ queryKey: saveBackupsQueryKey(game), queryFn: () => listBackups(game), enabled: user !== null })
@@ -41,7 +51,7 @@ export function GameSync ({ game: details, emulator, isRunning, isElsewhere }: G
             <h2 className='text-lg font-semibold'>Save no PokeHub</h2>
             {user
               ? <SyncStatus progress={progress} outcome={outcome} isRunning={isRunning} isElsewhere={isElsewhere} lastBackupUtc={backups.data?.[0]?.uploadedOnUtc ?? null} />
-              : <p className='text-sm text-muted-foreground'>Conecte o jogo para sincronizar seu save.</p>}
+              : <p className='text-sm text-muted-foreground'>{isConnecting ? 'Conectando ao PokeHub...' : 'Conecte o jogo para sincronizar seu save.'}</p>}
           </div>
 
           {user
@@ -53,7 +63,7 @@ export function GameSync ({ game: details, emulator, isRunning, isElsewhere }: G
               )
             : (
           // Signs in with the game's own client; Keycloak remembers the PokeHub session.
-              <Button variant='outline' onClick={() => game.userManager.signinRedirect()}>
+              <Button variant='outline' disabled={isConnecting} onClick={() => game.userManager.signinRedirect()}>
                 Conectar ao PokeHub
               </Button>
               )}

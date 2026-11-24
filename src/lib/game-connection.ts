@@ -1,5 +1,5 @@
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios'
-import { UserManager, WebStorageStateStore, type User } from 'oidc-client-ts'
+import { ErrorResponse, UserManager, WebStorageStateStore, type User } from 'oidc-client-ts'
 import { env } from '@/env.ts'
 import { shortGameName } from '@/lib/game-names.ts'
 
@@ -21,6 +21,10 @@ export interface GameConnection extends ConnectedGame {
   api: AxiosInstance
   getUser: () => Promise<User | null>
   completeSignIn: () => Promise<User>
+  // Connects without asking the player anything, when this tab hasn't tried yet. Keycloak
+  // already knows them from pokemon-web's sign-in, so it sends them straight back.
+  canAutoConnect: () => boolean
+  autoConnect: () => Promise<void>
   // A key in this browser's storage that no other game shares.
   storageKey: (name: string) => string
 }
@@ -82,8 +86,45 @@ function createConnection ({ id, slug, clientId, name }: ConnectedGame): GameCon
   // code twice makes Keycloak treat it as a replay and drop the game from the session, after
   // which the token can't be renewed.
   function completeSignIn (): Promise<User> {
-    completing ??= userManager.signinRedirectCallback()
+    completing ??= userManager.signinRedirectCallback().then((user) => {
+      // Connected: if this sign-in ends later, opening the page connects again by itself.
+      forgetAutoConnect()
+      return user
+    })
     return completing
+  }
+
+  // Tried once per tab, so a refusal shows the connect button instead of sending the player
+  // back and forth.
+  const autoConnectKey = `${prefix}autoConnectTried`
+
+  function canAutoConnect () {
+    try {
+      return sessionStorage.getItem(autoConnectKey) === null
+    } catch {
+      return false
+    }
+  }
+
+  function forgetAutoConnect () {
+    try {
+      sessionStorage.removeItem(autoConnectKey)
+    } catch {
+      // Nothing stored.
+    }
+  }
+
+  async function autoConnect () {
+    try {
+      sessionStorage.setItem(autoConnectKey, 'tried')
+    } catch {
+      // Without storage it can't remember trying, so it doesn't try at all.
+      return
+    }
+
+    // prompt=none: Keycloak answers right away, signed in or with an error, and never shows
+    // its sign-in page.
+    await userManager.signinRedirect({ prompt: 'none', state: { auto: true } })
   }
 
   const api = axios.create({ baseURL: env.VITE_POKEHUB_API_URL })
@@ -129,6 +170,8 @@ function createConnection ({ id, slug, clientId, name }: ConnectedGame): GameCon
     api,
     getUser,
     completeSignIn,
+    canAutoConnect,
+    autoConnect,
     storageKey: (key) => `${prefix}${key}`
   }
 }
@@ -154,4 +197,18 @@ export async function findSignInGame (games: ConnectedGame[]): Promise<GameConne
   }
 
   return null
+}
+
+/** Whether a sign-in started by itself (auto-connect), as Keycloak's answer carries it back. */
+export function isAutoSignIn (result: User | unknown): boolean {
+  const state = result instanceof ErrorResponse ? result.state : (result as User | undefined)?.state
+  return (state as { auto?: boolean } | undefined)?.auto === true
+}
+
+// Keycloak's answers to a silent sign-in when the player would have to do something first.
+const NEEDS_THE_PLAYER = new Set(['login_required', 'interaction_required', 'consent_required'])
+
+/** A silent sign-in Keycloak turned down because the player must sign in or agree first. */
+export function needsThePlayer (error: unknown): boolean {
+  return error instanceof ErrorResponse && error.error !== null && NEEDS_THE_PLAYER.has(error.error)
 }

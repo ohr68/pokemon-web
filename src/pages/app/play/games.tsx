@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Seo } from '@/components/seo.tsx'
 import { PageLoading } from '@/components/page-loading.tsx'
 import { fetchGames, type Game } from '@/api/pokehub/games.ts'
-import { findSignInGame, isGameSignInCallback } from '@/lib/game-connection.ts'
+import { findSignInGame, isAutoSignIn, isGameSignInCallback, needsThePlayer } from '@/lib/game-connection.ts'
 import { GameCard } from './game-card.tsx'
 
 // The games trainers can play, as the admin set them up.
@@ -31,10 +31,14 @@ export function Games () {
       }
 
       try {
-        await game.completeSignIn()
-        toast.success(`${game.name} conectado ao PokeHub.`)
-      } catch {
-        toast.error(`Não foi possível conectar o ${game.name} ao PokeHub.`)
+        const user = await game.completeSignIn()
+        // Connecting by itself is expected on every first visit: no need to announce it.
+        if (!isAutoSignIn(user)) toast.success(`${game.name} conectado ao PokeHub.`)
+      } catch (error) {
+        // A silent attempt the player has to finish leaves the connect button, without an error.
+        if (!(isAutoSignIn(error) && needsThePlayer(error))) {
+          toast.error(`Não foi possível conectar o ${game.name} ao PokeHub.`)
+        }
       }
 
       if (!cancelled) navigate(`/play/${game.slug}`, { replace: true })
