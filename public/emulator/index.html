@@ -76,6 +76,18 @@
       window.flushSave()
     }, true)
 
+    // This page has nothing to scroll, so the browser scrolls the app around it instead when
+    // a held arrow key or the space bar repeats. Only that default is stopped: the emulator
+    // still gets every key. Typing in a field (a control's name, say) keeps working.
+    const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'PageUp', 'PageDown', 'Home', 'End'])
+    window.addEventListener('keydown', (event) => {
+      const target = event.target
+      const isTyping = target instanceof HTMLElement &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+
+      if (SCROLL_KEYS.has(event.key) && !isTyping) event.preventDefault()
+    }, true)
+
     // The app asks for the game's save to sync it to PokeHub. getSaveFile() flushes the
     // in-memory save first, so it matches what the game last wrote.
     window.addEventListener('message', (event) => {
