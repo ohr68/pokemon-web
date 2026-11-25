@@ -23,7 +23,7 @@ export function Header () {
         <nav className='order-last flex w-full items-center justify-between sm:order-none sm:w-auto sm:justify-start sm:space-x-4 lg:space-x-6'>
           <NavLink to='/'>
             <PokedexIcon className='h-5 w-5 lg:h-4 lg:w-4' />
-            <span className='sr-only lg:not-sr-only'>Início</span>
+            <span className='sr-only lg:not-sr-only'>Pokédex</span>
           </NavLink>
           <NavLink to='/my-pokemon'>
             <PokeballIcon className='h-5 w-5 lg:h-4 lg:w-4' />

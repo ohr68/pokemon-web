@@ -1,7 +1,9 @@
 import { ArrowLeftRight, Award, Egg, Sparkle, Sparkles, Star, TrendingUp } from 'lucide-react'
 import type { XpReason } from '@/api/pokehub/progression.ts'
 import { XpBar } from '@/components/account/xp-bar.tsx'
+import { useTrainer } from '@/hooks/use-trainer.ts'
 import { useTrainerLevel } from '@/hooks/use-trainer-level.ts'
+import { TrainerPhoto } from './trainer-photo.tsx'
 
 const REASONS: Record<XpReason, { label: string, icon: typeof Star }> = {
   chose_starter: { label: 'Escolheu o Pokémon inicial', icon: Egg },
@@ -13,9 +15,10 @@ const REASONS: Record<XpReason, { label: string, icon: typeof Star }> = {
   earned_badge: { label: 'Conquistou uma insígnia', icon: Award }
 }
 
-// The trainer's level, the way to the next one, and the latest XP earned.
+// The trainer's picture and level, the way to the next one, and the latest XP earned.
 export function TrainerLevelCard () {
   const { data } = useTrainerLevel()
+  const trainer = useTrainer()
 
   if (!data) return null
 
@@ -24,10 +27,7 @@ export function TrainerLevelCard () {
   return (
     <section className='flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:gap-6'>
       <div className='flex items-center gap-4 sm:w-80 sm:shrink-0'>
-        <div className='flex size-16 shrink-0 flex-col items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30'>
-          <span className='text-[0.6rem] font-semibold uppercase tracking-wider opacity-80'>Nível</span>
-          <span className='text-2xl font-bold leading-none'>{data.level}</span>
-        </div>
+        <TrainerPhoto trainer={trainer.data} name={trainer.data?.name ?? 'Treinador'} />
         <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
           <div className='flex items-baseline justify-between gap-2 text-sm'>
             <span className='font-semibold'>Treinador nível {data.level}</span>
