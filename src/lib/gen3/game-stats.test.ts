@@ -65,6 +65,22 @@ describe('readGameStats', () => {
     expect(stats.money).toBe(3000)
     expect(stats.counters).toMatchObject({ steps: 777, hallOfFame: 1 })
   })
+
+  it('reads an Emerald save, which keeps its counters after Ruby\'s and XORs them with the key at 0xAC', () => {
+    const { file, view } = save()
+    const key = 0x5EC0_11D5
+    view.setUint32(0xAC, key, true)
+
+    view.setUint32(0x1000 + 0x490, (3000 ^ key) >>> 0, true)
+    // Stats start at 0x159C of the block, which is 0x61C into its second section.
+    view.setUint32(0x2000 + 0x61C + 5 * 4, (321 ^ key) >>> 0, true)
+    view.setUint32(0x2000 + 0x61C + 11 * 4, (2 ^ key) >>> 0, true)
+
+    const stats = readGameStats(file.buffer, 'e')
+
+    expect(stats.money).toBe(3000)
+    expect(stats.counters).toMatchObject({ steps: 321, captures: 2 })
+  })
 })
 
 describe('battle data', () => {

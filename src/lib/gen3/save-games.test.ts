@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ensureSaveFamily, ensureTransfers, hasSaveSupport, isFromOtherGame, originOf, readsSaveOf, takesShopItems, transfersPokemonOf } from './save-games.ts'
+import { ensureSaveFamily, ensureTransfers, hasSaveSupport, isFromOtherGame, originOf, readsSaveOf, saveFamilyOf, takesShopItems, transfersPokemonOf } from './save-games.ts'
 
 describe('readsSaveOf', () => {
   it('reads a listed game\'s save, in any region', () => {
@@ -88,5 +88,25 @@ describe('Sapphire', () => {
     expect(transfersPokemonOf('sapphire')).toBe(true)
     expect(takesShopItems('sapphire')).toBe(true)
     expect(originOf('sapphire')).toEqual({ originGame: 1, metLocation: 0x00 })
+  })
+})
+
+describe('Emerald', () => {
+  it('reads its own saves, and only reads them for now', () => {
+    expect(readsSaveOf('pokemon-emerald', 'BPEE')).toBe(true)
+    expect(hasSaveSupport('emerald')).toBe(true)
+    expect(saveFamilyOf('pokemon-emerald')).toBe('e')
+    expect(isFromOtherGame('emerald', { originGame: 3 })).toBe(false)
+    expect(isFromOtherGame('emerald', { originGame: 2 })).toBe(true)
+    expect(() => ensureSaveFamily('emerald', 'e')).not.toThrow()
+    expect(() => ensureSaveFamily('emerald', 'rs')).toThrow('Esse save é de Ruby/Sapphire, e este jogo usa saves de Emerald.')
+    expect(() => ensureSaveFamily('ruby', 'e')).toThrow('Esse save é de Emerald, e este jogo usa saves de Ruby/Sapphire.')
+  })
+
+  it('takes no Pokémon or shop items until a real save confirms its PC and bag', () => {
+    expect(transfersPokemonOf('emerald')).toBe(false)
+    expect(takesShopItems('emerald')).toBe(false)
+    expect(() => ensureTransfers('emerald')).toThrow(/nenhum Pokémon/)
+    expect(originOf('emerald')).toEqual({ originGame: 3, metLocation: 0x00 })
   })
 })

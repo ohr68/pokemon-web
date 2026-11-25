@@ -1,19 +1,20 @@
 // Where each Gen 3 save family keeps what PokeHub reads and writes. The sections, the PC boxes
 // and the Pokémon themselves are the same in every Gen 3 game; the rest moved between
-// Ruby/Sapphire and FireRed/LeafGreen. Positions follow the publicly documented save layout.
-// A real Ruby save confirmed Ruby/Sapphire's party, money, counters, PC boxes and items pocket;
-// its badge flags still wait on a first badge.
+// Ruby/Sapphire, FireRed/LeafGreen and Emerald. Positions follow the publicly documented save
+// layout. A real Ruby save confirmed Ruby/Sapphire's party, money, counters, PC boxes and items
+// pocket; its badge flags still wait on a first badge. Emerald's wait on a first real save.
 
 import { HOENN_BADGES, KANTO_BADGES, type GameBadge } from './badges.ts'
 
-export type Gen3Family = 'frlg' | 'rs'
+export type Gen3Family = 'frlg' | 'rs' | 'e'
 
 export type BagPocket = 'items' | 'balls'
 
 export interface Gen3Layout {
   family: Gen3Family
-  // What the game writes at 0xAC in section 0, which tells the families apart.
-  gameCode: number
+  // What the game writes at 0xAC in section 0, which tells the families apart. Emerald keeps
+  // its security key there instead, so any other value hints at Emerald.
+  gameCode: number | null
   // Section 1: the party.
   teamSizeOffset: number
   teamOffset: number
@@ -64,18 +65,43 @@ export const RS_LAYOUT: Gen3Layout = {
   badges: HOENN_BADGES
 }
 
-const LAYOUTS = [FRLG_LAYOUT, RS_LAYOUT]
+// Ruby's party, with its own flags, counters and pockets after Ruby's, and FireRed's habit of
+// XORing money, counters and item quantities with a key, which sits at 0xAC.
+export const E_LAYOUT: Gen3Layout = {
+  family: 'e',
+  gameCode: null,
+  teamSizeOffset: 0x234,
+  teamOffset: 0x238,
+  flagsOffset: 0x1270,
+  firstBadgeFlag: 0x867,
+  moneyOffset: 0x490,
+  gameStatsOffset: 0x159C,
+  securityKeyOffset: 0xAC,
+  pockets: {
+    items: { offset: 0x560, slots: 30 },
+    balls: { offset: 0x650, slots: 16 }
+  },
+  badges: HOENN_BADGES
+}
+
+const LAYOUTS: Record<Gen3Family, Gen3Layout> = { frlg: FRLG_LAYOUT, rs: RS_LAYOUT, e: E_LAYOUT }
 
 export const FAMILY_NAMES: Record<Gen3Family, string> = {
   frlg: 'FireRed/LeafGreen',
-  rs: 'Ruby/Sapphire'
+  rs: 'Ruby/Sapphire',
+  e: 'Emerald'
 }
 
 export const GAME_CODE_OFFSET = 0xAC
 
-/** The layout for the game code a save's section 0 holds, or null for Emerald and others. */
-export function layoutForGameCode (gameCode: number): Gen3Layout | null {
-  return LAYOUTS.find((layout) => layout.gameCode === gameCode) ?? null
+/**
+ * The layout for a save, from the game code its section 0 holds: 1 is FireRed/LeafGreen, 0 is
+ * Ruby/Sapphire and anything else is Emerald's key. A save for a game known to be Emerald is
+ * read as Emerald whatever it holds, since its key can happen to be 0 or 1.
+ */
+export function layoutFor (gameCode: number, family?: Gen3Family): Gen3Layout {
+  if (family === 'e') return E_LAYOUT
+  return Object.values(LAYOUTS).find((layout) => layout.gameCode === gameCode) ?? E_LAYOUT
 }
 
 /** The save's security key, or 0 for a family that doesn't use one. */

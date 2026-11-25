@@ -3,7 +3,7 @@
 // quantity; FireRed/LeafGreen store the quantity XORed with the save's security key, so an
 // empty slot there holds the key itself.
 
-import { securityKey, type BagPocket } from './layout.ts'
+import { securityKey, type BagPocket, type Gen3Family } from './layout.ts'
 import { findLatestSlot, FOOTER_CHECKSUM, Gen3SaveError, readLayout, SECTION_DATA_SIZE } from './save-reader.ts'
 import { sectionChecksum } from './save-writer.ts'
 
@@ -30,8 +30,8 @@ export interface BagResult<T extends BagItem> {
 }
 
 /** Items already in a pocket, as the game would show them. */
-export function readPocket (file: ArrayBuffer, pocket: BagPocket): Array<{ itemId: number, quantity: number }> {
-  const { view, section, key, pockets } = openBag(file)
+export function readPocket (file: ArrayBuffer, pocket: BagPocket, family?: Gen3Family): Array<{ itemId: number, quantity: number }> {
+  const { view, section, key, pockets } = openBag(file, family)
   const { offset, slots } = pockets[pocket]
   const items: Array<{ itemId: number, quantity: number }> = []
 
@@ -48,9 +48,9 @@ export function readPocket (file: ArrayBuffer, pocket: BagPocket): Array<{ itemI
  * Adds to the item's stack, or to the first empty slot of its pocket. An item that doesn't fit
  * is reported and the rest still go in. The original save is left unchanged.
  */
-export function addItemsToBag<T extends BagItem> (saveFile: ArrayBuffer, items: T[]): BagResult<T> {
+export function addItemsToBag<T extends BagItem> (saveFile: ArrayBuffer, items: T[], family?: Gen3Family): BagResult<T> {
   const file = saveFile.slice(0)
-  const { view, section, key, pockets } = openBag(file)
+  const { view, section, key, pockets } = openBag(file, family)
   const added: T[] = []
   const notAdded: BagResult<T>['notAdded'] = []
 
@@ -96,7 +96,7 @@ export function addItemsToBag<T extends BagItem> (saveFile: ArrayBuffer, items: 
   return { save: file, added, notAdded }
 }
 
-function openBag (file: ArrayBuffer) {
+function openBag (file: ArrayBuffer, family?: Gen3Family) {
   const slot = findLatestSlot(file)
   if (!slot) throw new Gen3SaveError('No valid save found. Save the game in the game first.')
 
@@ -106,7 +106,7 @@ function openBag (file: ArrayBuffer) {
 
   if (trainer === undefined || section === undefined) throw new Gen3SaveError('This save is incomplete.')
 
-  const layout = readLayout(view, trainer)
+  const layout = readLayout(view, trainer, family)
 
   return { view, section, key: securityKey(view, trainer, layout) & 0xFFFF, pockets: layout.pockets }
 }

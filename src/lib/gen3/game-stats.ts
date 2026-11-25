@@ -1,7 +1,7 @@
-// The player's numbers in a Gen 3 save. FireRed/LeafGreen store money and the game's counters
-// XORed with the save's security key; Ruby/Sapphire store them as they are.
+// The player's numbers in a Gen 3 save. FireRed/LeafGreen and Emerald store money and the
+// game's counters XORed with the save's security key; Ruby/Sapphire store them as they are.
 
-import { securityKey } from './layout.ts'
+import { securityKey, type Gen3Family } from './layout.ts'
 import { findLatestSlot, Gen3SaveError, readLayout, saveBlockOffset } from './save-reader.ts'
 
 const PLAY_HOURS_OFFSET = 0x0E
@@ -36,13 +36,13 @@ export interface GameStats {
   counters: Record<GameCounter, number>
 }
 
-export function readGameStats (file: ArrayBuffer): GameStats {
+export function readGameStats (file: ArrayBuffer, family?: Gen3Family): GameStats {
   const slot = findLatestSlot(file)
   if (!slot) throw new Gen3SaveError('No valid save found. Save the game in the game first.')
 
   const view = new DataView(file)
   const trainer = slot.sections.get(0)!
-  const layout = readLayout(view, trainer)
+  const layout = readLayout(view, trainer, family)
   const key = securityKey(view, trainer, layout)
   const secret = (offset: number) => (view.getUint32(saveBlockOffset(slot, offset), true) ^ key) >>> 0
 

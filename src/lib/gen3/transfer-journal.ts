@@ -7,6 +7,7 @@
 import { isAxiosError } from 'axios'
 import type { GameConnection } from '@/lib/game-connection.ts'
 import { catchKeyFor } from './save-sync.ts'
+import { saveFamilyOf } from './save-games.ts'
 import { readGen3Save, type Gen3Save } from './save-reader.ts'
 
 export type PendingTransfer =
@@ -55,7 +56,7 @@ function readPending (game: GameConnection, save: Gen3Save): PendingTransfer | n
  * a network failure keeps it for next time.
  */
 export async function settlePendingTransfer (game: GameConnection, saveFile: ArrayBuffer): Promise<SettledTransfer | null> {
-  const save = readGen3Save(saveFile)
+  const save = readGen3Save(saveFile, saveFamilyOf(game.slug))
   const pending = readPending(game, save)
   if (!pending) return null
 

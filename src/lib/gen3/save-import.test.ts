@@ -61,8 +61,9 @@ describe('prepareImportedSave', () => {
     expect(prepareImportedSave(save(1)).family).toBe('frlg')
   })
 
-  it('refuses an Emerald save', () => {
-    expect(() => prepareImportedSave(save(0x5EC0_11D5))).toThrow(/Emerald/)
+  it("tells an Emerald save apart, for the game's family check", () => {
+    expect(prepareImportedSave(save(0x5EC0_11D5)).family).toBe('e')
+    expect(prepareImportedSave(save(0), 'e').family).toBe('e')
   })
 
   it('refuses files too small to be a FireRed save', () => {

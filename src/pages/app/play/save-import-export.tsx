@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, Download, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button.tsx'
-import { ensureSaveFamily } from '@/lib/gen3/save-games.ts'
+import { ensureSaveFamily, saveFamilyOf } from '@/lib/gen3/save-games.ts'
 import { downloadFile, prepareImportedSave } from '@/lib/gen3/save-import.ts'
 import { waitForSave } from '@/lib/gen3/save-lock.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
@@ -34,7 +34,7 @@ export function SaveImportExport ({ emulator }: SaveImportExportProps) {
     if (!file) return
 
     try {
-      const prepared = prepareImportedSave(await file.arrayBuffer())
+      const prepared = prepareImportedSave(await file.arrayBuffer(), saveFamilyOf(game.slug))
       // Refused here, before it's stored as a backup this game could later restore.
       ensureSaveFamily(game.slug, prepared.family)
       setPending({ ...prepared, fileName: file.name })

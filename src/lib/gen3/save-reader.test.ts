@@ -65,7 +65,9 @@ function encodePokemon (p: TestPokemon, size: 80 | 100): Uint8Array {
 // layout.ts doesn't hide itself.
 const FAMILIES = {
   frlg: { gameCode: 1, teamSize: 0x34, team: 0x38, flags: 0xEE0, firstBadge: 0x820 },
-  rs: { gameCode: 0, teamSize: 0x234, team: 0x238, flags: 0x1220, firstBadge: 0x807 }
+  rs: { gameCode: 0, teamSize: 0x234, team: 0x238, flags: 0x1220, firstBadge: 0x807 },
+  // Emerald writes a random security key where the others write their game code.
+  e: { gameCode: 0x5EC0_11D5, teamSize: 0x234, team: 0x238, flags: 0x1270, firstBadge: 0x867 }
 }
 
 function buildSave (options: { trainerId: number, party: TestPokemon[], box: TestPokemon[], saveIndex: number, badges?: number[], family?: keyof typeof FAMILIES }): ArrayBuffer {
@@ -177,12 +179,30 @@ describe('readGen3Save', () => {
     expect(result.badges).toEqual([true, false, true, false, false, false, false, false])
   })
 
-  it('refuses an Emerald save, whose positions differ again', () => {
-    const save = buildSave({ trainerId, saveIndex: 1, party: [], box: [] })
-    // Emerald writes a random security key where the others write their game code.
-    new DataView(save).setUint32(0xE000 + 3 * 0x1000 + 0xAC, 0x5EC0_11D5, true)
+  it('reads an Emerald save, told apart by the key where the others write their game code', () => {
+    const save = buildSave({
+      family: 'e',
+      trainerId,
+      saveIndex: 4,
+      party: [{ personality: 0x1234_5679, trainerId, species: 280, experience: 135, nickname: 'TREECKO', level: 6 }],
+      box: [],
+      badges: [0, 3]
+    })
 
-    expect(() => readGen3Save(save)).toThrow(/Emerald/)
+    const result = readGen3Save(save)
+
+    expect(result.layout.family).toBe('e')
+    expect(result.pokemon).toEqual([expect.objectContaining({ gen3Species: 280, level: 6, location: 'party' })])
+    expect(result.badges).toEqual([true, false, false, true, false, false, false, false])
+  })
+
+  it("reads an Emerald game's save as Emerald even when its key happens to be 0", () => {
+    const save = buildSave({ family: 'e', trainerId, saveIndex: 4, party: [], box: [], badges: [1] })
+    new DataView(save).setUint32(0xE000 + 3 * 0x1000 + 0xAC, 0, true)
+
+    expect(readGen3Save(save).layout.family).toBe('rs')
+    expect(readGen3Save(save, 'e').layout.family).toBe('e')
+    expect(readGen3Save(save, 'e').badges[1]).toBe(true)
   })
 
   it('refuses a file without a valid save', () => {

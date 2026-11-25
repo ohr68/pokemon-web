@@ -51,7 +51,7 @@ describe('applyPending', () => {
     const result = await run(g)
 
     expect(result.restarted).toBe(true)
-    expect(mocks.bag).toHaveBeenCalledWith(withPokemon, [item])
+    expect(mocks.bag).toHaveBeenCalledWith(withPokemon, [item], 'frlg')
     expect(g.restoreSave).toHaveBeenCalledTimes(1)
     expect(g.restoreSave).toHaveBeenCalledWith(withItems)
     expect(mocks.backUp).toHaveBeenNthCalledWith(1, fireRed, before)

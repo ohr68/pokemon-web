@@ -2,7 +2,7 @@ import { isAxiosError } from 'axios'
 import type { GameConnection } from '@/lib/game-connection.ts'
 import { pokehubApi } from '@/lib/pokehub-api.ts'
 import { readGameStats } from './game-stats.ts'
-import { isFromOtherGame, readGameSave } from './save-games.ts'
+import { isFromOtherGame, readGameSave, saveFamilyOf } from './save-games.ts'
 import type { Gen3Pokemon, Gen3Save } from './save-reader.ts'
 
 export interface Gen3Species {
@@ -194,7 +194,7 @@ async function syncDetails (game: GameConnection, saveFile: ArrayBuffer, save: G
         return level === undefined ? [] : [{ catchKey, level, data: p.battle }]
       })
     })
-    await game.api.put('game/save/stats', readGameStats(saveFile))
+    await game.api.put('game/save/stats', readGameStats(saveFile, saveFamilyOf(game.slug)))
     return true
   } catch {
     return false

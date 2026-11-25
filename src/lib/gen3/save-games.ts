@@ -17,7 +17,7 @@ interface SaveGame {
   items: boolean
 }
 
-// Pallet Town in FireRed/LeafGreen's numbering, Littleroot Town in Ruby/Sapphire's.
+// Pallet Town in FireRed/LeafGreen's numbering, Littleroot Town in Ruby/Sapphire/Emerald's.
 const PALLET_TOWN = 0x58
 const LITTLEROOT_TOWN = 0x00
 
@@ -25,7 +25,9 @@ const SAVE_GAMES: Record<string, SaveGame> = {
   firered: { romCode: 'BPR', originGame: 4, metLocation: PALLET_TOWN, family: 'frlg', transfers: true, items: true },
   leafgreen: { romCode: 'BPG', originGame: 5, metLocation: PALLET_TOWN, family: 'frlg', transfers: true, items: true },
   ruby: { romCode: 'AXV', originGame: 2, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true },
-  sapphire: { romCode: 'AXP', originGame: 1, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true }
+  sapphire: { romCode: 'AXP', originGame: 1, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true },
+  // Read-only until a real save confirms its PC and bag.
+  emerald: { romCode: 'BPE', originGame: 3, metLocation: LITTLEROOT_TOWN, family: 'e', transfers: false, items: false }
 }
 
 // The admin form suggests slugs from the name ("Pokémon Ruby" becomes pokemon-ruby), so a
@@ -94,9 +96,14 @@ export function ensureSaveFamily (slug: string, family: Gen3Family) {
   }
 }
 
+/** The save family of this game, which tells the readers where its save keeps things. */
+export function saveFamilyOf (slug: string): Gen3Family | undefined {
+  return saveGameOf(slug)?.family
+}
+
 /** Reads a save for this game, refusing one from another save family. */
 export function readGameSave (slug: string, file: ArrayBuffer): Gen3Save {
-  const save = readGen3Save(file)
+  const save = readGen3Save(file, saveFamilyOf(slug))
   ensureSaveFamily(slug, save.layout.family)
   return save
 }

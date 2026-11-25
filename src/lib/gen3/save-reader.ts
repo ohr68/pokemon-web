@@ -1,12 +1,12 @@
-// Reads the Pokémon out of a Generation III save file (FireRed/LeafGreen or Ruby/Sapphire;
-// layout.ts holds where each keeps things), following the publicly documented save layout. Written from the format description, not from any
+// Reads the Pokémon out of a Generation III save file (FireRed/LeafGreen, Ruby/Sapphire or
+// Emerald; layout.ts holds where each keeps things), following the publicly documented save layout. Written from the format description, not from any
 // existing save editor's code.
 //
 // The 128 KB save holds two copies of the game (slots A and B); the game writes them
 // alternately, so the copy with the higher save index is the latest. Each copy is 14
 // sections of 4 KB that the game stores in a rotating order, identified by a footer.
 
-import { GAME_CODE_OFFSET, layoutForGameCode, type Gen3Layout } from './layout.ts'
+import { GAME_CODE_OFFSET, layoutFor, type Gen3Family, type Gen3Layout } from './layout.ts'
 import { decodeText } from './text.ts'
 
 export const SECTION_SIZE = 0x1000
@@ -111,7 +111,8 @@ export interface Gen3Save {
   // The player's name as the game stores it (8 bytes, ended with 0xFF), and gender.
   playerName: Uint8Array
   playerIsFemale: boolean
-  // Where this save's family keeps things, told apart by the game code in section 0.
+  // Where this save's family keeps things, told apart by the game code in section 0, or by
+  // the game it's for.
   layout: Gen3Layout
   // The region's 8 badges, in gym order: earned or not.
   badges: boolean[]
@@ -122,7 +123,8 @@ export interface Gen3Save {
 
 export class Gen3SaveError extends Error {}
 
-export function readGen3Save (file: ArrayBuffer): Gen3Save {
+/** Reads a save; the family of the game it's for, when known, settles an Emerald save's key. */
+export function readGen3Save (file: ArrayBuffer, family?: Gen3Family): Gen3Save {
   const view = new DataView(file)
   const slot = findLatestSlot(file)
 
@@ -131,7 +133,7 @@ export function readGen3Save (file: ArrayBuffer): Gen3Save {
   }
 
   const trainer = slot.sections.get(TRAINER_SECTION)!
-  const layout = readLayout(view, trainer)
+  const layout = readLayout(view, trainer, family)
   const trainerId = view.getUint32(trainer + TRAINER_ID_OFFSET, true)
   const playerName = new Uint8Array(file.slice(trainer + PLAYER_NAME_OFFSET, trainer + PLAYER_NAME_OFFSET + PLAYER_NAME_SIZE))
   const playerIsFemale = view.getUint8(trainer + PLAYER_GENDER_OFFSET) === 1
@@ -171,14 +173,9 @@ export interface Slot {
   sections: Map<number, number>
 }
 
-/**
- * Where the save's family keeps things. Emerald, and anything else with an unknown game code,
- * isn't read: its positions differ again.
- */
-export function readLayout (view: DataView, trainerSection: number): Gen3Layout {
-  const layout = layoutForGameCode(view.getUint32(trainerSection + GAME_CODE_OFFSET, true))
-  if (!layout) throw new Gen3SaveError('Esse save é de Emerald ou de outro jogo que o PokeHub ainda não lê.')
-  return layout
+/** Where the save's family keeps things (see layoutFor). */
+export function readLayout (view: DataView, trainerSection: number, family?: Gen3Family): Gen3Layout {
+  return layoutFor(view.getUint32(trainerSection + GAME_CODE_OFFSET, true), family)
 }
 
 /** A byte of save block 1, which spans sections 1 to 4. */

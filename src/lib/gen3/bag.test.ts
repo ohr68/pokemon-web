@@ -76,8 +76,27 @@ describe('addItemsToBag', () => {
     expect(result.notAdded[0].reason).toContain('espaço')
   })
 
-  it('refuses an Emerald save', () => {
-    expect(() => addItemsToBag(save(0x5EC0_11D5), [item('candy', 68, 'items', 1)])).toThrow(/Emerald/)
+  it("fills an Emerald save's own pockets, with the key kept at 0xAC", () => {
+    const key = 0x5EC0_11D5
+    const emerald = new Uint8Array(0x20000)
+    const view = new DataView(emerald.buffer)
+    for (let id = 0; id < 14; id++) {
+      view.setUint16(id * 0x1000 + 0xFF4, id, true)
+      view.setUint32(id * 0x1000 + 0xFF8, 0x08012025, true)
+      view.setUint32(id * 0x1000 + 0xFFC, 1, true)
+    }
+    view.setUint32(0xAC, key, true)
+    // Empty slots hold the key's low half, as in FireRed.
+    for (let i = 0; i < 30; i++) view.setUint16(0x1000 + 0x560 + i * 4 + 2, key & 0xFFFF, true)
+    for (let i = 0; i < 16; i++) view.setUint16(0x1000 + 0x650 + i * 4 + 2, key & 0xFFFF, true)
+
+    const result = addItemsToBag(emerald.buffer, [item('potion', 13, 'items', 2), item('ball', 4, 'balls', 5)], 'e')
+    const after = new DataView(result.save)
+
+    expect(after.getUint16(0x1000 + 0x560, true)).toBe(13)
+    expect(after.getUint16(0x1000 + 0x562, true)).toBe(2 ^ (key & 0xFFFF))
+    expect(after.getUint16(0x1000 + 0x650, true)).toBe(4)
+    expect(readPocket(result.save, 'balls', 'e')).toEqual([{ itemId: 4, quantity: 5 }])
   })
 
   it("fills a Ruby save's own pockets, without a key", () => {

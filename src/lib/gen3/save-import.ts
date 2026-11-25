@@ -37,7 +37,8 @@ export interface PreparedSave {
  * Checks an imported file is a Gen 3 save PokeHub reads and returns it as the game expects
  * it (exactly 128 KB). Throws Gen3SaveError, with a message for the player, when it isn't.
  */
-export function prepareImportedSave (file: ArrayBuffer): PreparedSave {
+/** The family of the game it's imported into, when known, settles an Emerald save's key. */
+export function prepareImportedSave (file: ArrayBuffer, family?: Gen3Family): PreparedSave {
   const notes: string[] = []
 
   const unwrapped = unwrapVirtualConsole(file)
@@ -64,8 +65,7 @@ export function prepareImportedSave (file: ArrayBuffer): PreparedSave {
     throw new Gen3SaveError('Esse arquivo não é um save de Pokémon da terceira geração (ou o jogo nunca foi salvo nele).')
   }
 
-  // Throws, for the player, when it's an Emerald save or another game PokeHub doesn't read.
-  const save = readGen3Save(bytes)
+  const save = readGen3Save(bytes, family)
 
   return {
     bytes,

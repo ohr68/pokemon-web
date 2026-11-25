@@ -1,7 +1,7 @@
 import { fetchAwaitingItems, markItemsDelivered, type AwaitingItem } from '@/api/pokehub/economy.ts'
 import { addItemsToBag, type BagResult } from '@/lib/gen3/bag.ts'
 import { deliverToGame, getAwaitingDelivery, type DeliveryResult } from '@/lib/gen3/box-transfer.ts'
-import { readGameSave, takesShopItems, transfersPokemonOf } from '@/lib/gen3/save-games.ts'
+import { readGameSave, saveFamilyOf, takesShopItems, transfersPokemonOf } from '@/lib/gen3/save-games.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
 import { backUpSave } from '@/lib/gen3/save-sync.ts'
 import { finishTransfer } from '@/lib/gen3/transfer-journal.ts'
@@ -44,14 +44,14 @@ export async function applyPending (game: GameConnection, emulator: GbaEmulatorH
   try {
     const delivery = waiting.length > 0 ? await deliverToGame(game, before) : null
     const withPokemon = delivery?.save ?? before
-    const bag = items.length > 0 ? addItemsToBag(withPokemon, items) : null
+    const bag = items.length > 0 ? addItemsToBag(withPokemon, items, saveFamilyOf(game.slug)) : null
     const changed = bag?.save ?? withPokemon
     const restarted = (delivery?.delivered.length ?? 0) > 0 || (bag?.added.length ?? 0) > 0
 
     if (!restarted) return { delivery, items: bag, restarted: false, backedUp: true }
 
     await emulator.restoreSave(changed)
-    finishTransfer(game, readGen3Save(changed))
+    finishTransfer(game, readGen3Save(changed, saveFamilyOf(game.slug)))
 
     // Right after the game has them, so a closed page can't hand the same items out twice.
     if (bag && bag.added.length > 0) await markItemsDelivered(bag.added.map((item) => item.id))

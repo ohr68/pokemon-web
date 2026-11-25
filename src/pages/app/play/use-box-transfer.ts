@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { boxPokemon, getGen3Data, withdrawFromGame } from '@/lib/gen3/box-transfer.ts'
 import { waitForSave } from '@/lib/gen3/save-lock.ts'
-import { readGameSave } from '@/lib/gen3/save-games.ts'
+import { readGameSave, saveFamilyOf } from '@/lib/gen3/save-games.ts'
 import { readGen3Save } from '@/lib/gen3/save-reader.ts'
 import { backUpSave, catchKeyFor, levelFromExperience, nicknameFor } from '@/lib/gen3/save-sync.ts'
 import { boxPosition } from '@/lib/gen3/save-writer.ts'
@@ -47,7 +47,7 @@ export function useBoxTransfer (emulator: RefObject<GbaEmulatorHandle | null>) {
   // The changed save is in the game: the transfer is complete, and PokeHub keeps a copy right
   // away instead of after the next sync. That copy failing doesn't undo the transfer.
   async function finish (changed: ArrayBuffer, label: string) {
-    finishTransfer(game, readGen3Save(changed))
+    finishTransfer(game, readGen3Save(changed, saveFamilyOf(game.slug)))
 
     try {
       await backUpSave(game, changed, label)
