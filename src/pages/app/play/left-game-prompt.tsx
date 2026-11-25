@@ -11,11 +11,13 @@ import { deliveriesQueryKey } from './save-query-keys.ts'
 export interface LeftGamePromptProps {
   result: SyncResult
   onResolved: () => void
+  // False for a game PokeHub can't put Pokémon into (a save it only reads).
+  canRedeliver?: boolean
 }
 
 // Pokémon PokeHub has in the game that its save no longer holds: nothing changes until the
 // player chooses what happens to them.
-export function LeftGamePrompt ({ result, onResolved }: LeftGamePromptProps) {
+export function LeftGamePrompt ({ result, onResolved, canRedeliver = true }: LeftGamePromptProps) {
   const [isRemoving, setIsRemoving] = useState(false)
   const queryClient = useQueryClient()
   const game = useGameConnection()
@@ -60,7 +62,7 @@ export function LeftGamePrompt ({ result, onResolved }: LeftGamePromptProps) {
         {result.leftGame.map((p) => <PokemonMini key={p.id} {...p} />)}
       </div>
       <div className='flex flex-wrap gap-2'>
-        <Button disabled={isRemoving} onClick={handleRedeliver}>Colocar de volta no jogo</Button>
+        {canRedeliver && <Button disabled={isRemoving} onClick={handleRedeliver}>Colocar de volta no jogo</Button>}
         <Button variant='destructive' disabled={isRemoving} onClick={handleRemove}>Remover do PokeHub</Button>
         <Button variant='outline' disabled={isRemoving} onClick={onResolved}>Manter</Button>
       </div>

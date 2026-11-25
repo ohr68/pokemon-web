@@ -6,7 +6,7 @@ export function SyncResultSummary ({ result }: { result: SyncResult }) {
   return (
     <p className='text-sm'>
       {result.backup.isNew ? 'Backup novo feito.' : 'Save igual ao último backup.'}{' '}
-      <strong>{result.badges}</strong>/8 insígnias.{' '}
+      {result.badges !== null && <><strong>{result.badges}</strong>/8 insígnias.{' '}</>}
       <strong>{result.found}</strong> Pokémon encontrados: <strong>{result.added}</strong> novos no PokeHub,{' '}
       {result.alreadySynced} já estavam lá{result.skipped > 0 ? `, ${result.skipped} ignorados (ovos ou ilegíveis)` : ''}.{' '}
       {result.fromOtherGame > 0 && `${result.fromOtherGame} foram capturados em outro jogo e não contam aqui. `}

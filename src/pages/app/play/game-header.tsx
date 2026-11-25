@@ -8,7 +8,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { usePermissions } from '@/hooks/use-permissions.ts'
 import { forgetCachedRom } from '@/lib/rom-storage.ts'
 
-export function GameHeader ({ game }: { game: GameDetails }) {
+export interface GameHeaderProps {
+  game: GameDetails
+  // Played on a console or another app, with no ROM here: only its save comes to PokeHub.
+  isPlayedElsewhere?: boolean
+}
+
+export function GameHeader ({ game, isPlayedElsewhere = false }: GameHeaderProps) {
   const { isAdmin } = usePermissions()
 
   async function handleForgetCache () {
@@ -22,10 +28,10 @@ export function GameHeader ({ game }: { game: GameDetails }) {
       <div className='flex min-w-0 flex-1 flex-col'>
         <span className='truncate text-lg font-semibold'>{game.name}</span>
         <span className='truncate text-sm text-muted-foreground'>
-          {game.rom ? 'ROM armazenada neste navegador' : new URL(game.url).origin !== window.location.origin ? 'Roda no próprio site' : 'Sem ROM ainda'}
+          {isPlayedElsewhere ? 'Jogado no console ou no Azahar' : game.rom ? 'ROM armazenada neste navegador' : new URL(game.url).origin !== window.location.origin ? 'Roda no próprio site' : 'Sem ROM ainda'}
         </span>
       </div>
-      {isAdmin && (
+      {isAdmin && !isPlayedElsewhere && (
         <Button variant='outline' asChild>
           <Link to={`/admin/games/${game.id}`}>Trocar ROM</Link>
         </Button>
@@ -37,9 +43,11 @@ export function GameHeader ({ game }: { game: GameDetails }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
-          <DropdownMenuItem onClick={handleForgetCache} disabled={!game.rom}>
-            <Trash2 className='size-4' /> Limpar cache da ROM
-          </DropdownMenuItem>
+          {!isPlayedElsewhere && (
+            <DropdownMenuItem onClick={handleForgetCache} disabled={!game.rom}>
+              <Trash2 className='size-4' /> Limpar cache da ROM
+            </DropdownMenuItem>
+          )}
           {isAdmin && (
             <DropdownMenuItem asChild>
               <Link to={`/admin/games/${game.id}`}><Settings className='size-4' /> Gerenciar jogo</Link>

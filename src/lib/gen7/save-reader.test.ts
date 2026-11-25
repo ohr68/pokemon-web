@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { blockOrder, BOX_PK7_SIZE, PARTY_PK7_SIZE, readPk7, xorStream } from './pk7.ts'
 import { checksum, GEN7_SAVE_SIZES, readGen7Save, type Gen7Game } from './save-reader.ts'
+import { isFromOtherGen7Game, isGen7Game, readGen7GameSave } from './save-games.ts'
+import { gen7CatchKeyFor } from './save-sync.ts'
 
 // Written out here, so a mistake in the reader doesn't hide itself: Sun/Moon's first 17
 // blocks, by id, and where PokeHub reads inside them.
@@ -216,5 +218,32 @@ describe('checksum', () => {
 describe('readPk7', () => {
   it('treats an all-zero slot as empty', () => {
     expect(readPk7(new Uint8Array(BOX_PK7_SIZE))).toBe('empty')
+  })
+})
+
+describe('readGen7GameSave', () => {
+  it("reads a game's own save, with or without the suggested pokemon- prefix", () => {
+    expect(readGen7GameSave('pokemon-sun', buildSave({ version: 30 }).file).version).toBe(30)
+    expect(readGen7GameSave('ultra-moon', buildSave({ game: 'usum', version: 33 }).file).version).toBe(33)
+  })
+
+  it('refuses a save from the other Sun/Moon version, or from the other pair', () => {
+    expect(() => readGen7GameSave('pokemon-moon', buildSave({ version: 30 }).file)).toThrow('Esse save é de Sun, e este jogo é Moon.')
+    expect(() => readGen7GameSave('pokemon-sun', buildSave({ game: 'usum', version: 32 }).file)).toThrow('Esse save é de Ultra Sun/Ultra Moon, e este jogo é Sun.')
+  })
+})
+
+describe('Gen 7 games', () => {
+  it('are known by slug, and tell their own catches from others', () => {
+    expect(isGen7Game('pokemon-sun')).toBe(true)
+    expect(isGen7Game('firered')).toBe(false)
+    expect(isFromOtherGen7Game('pokemon-sun', { originGame: 30 })).toBe(false)
+    // Moon's, and one brought from Gen 6 (X is 24) through Pokémon Bank.
+    expect(isFromOtherGen7Game('pokemon-sun', { originGame: 31 })).toBe(true)
+    expect(isFromOtherGen7Game('pokemon-sun', { originGame: 24 })).toBe(true)
+  })
+
+  it('key a Pokémon by its encryption constant and personality value', () => {
+    expect(gen7CatchKeyFor({ encryptionConstant: 0x1234_5678, personality: 0xCAFE })).toBe('gen7-12345678-0000cafe')
   })
 })

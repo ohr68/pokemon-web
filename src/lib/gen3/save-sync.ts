@@ -47,8 +47,8 @@ export interface SaveBackup {
 export interface SyncResult {
   // The save file itself, kept on PokeHub so it survives the browser losing it.
   backup: SaveBackup
-  // Gym badges earned in the game.
-  badges: number
+  // Gym badges earned in the game; null for a game without gyms (Alola's trials).
+  badges: number | null
   // Pokémon found in the party and boxes.
   found: number
   added: number

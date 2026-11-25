@@ -4,10 +4,12 @@ import { PageLoading } from '@/components/page-loading.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { fetchGame } from '@/api/pokehub/games.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
+import { isGen7Game } from '@/lib/gen7/save-games.ts'
 import { GamePage } from './game-page.tsx'
+import { Gen7GamePage } from './gen7-game-page.tsx'
 
 // A game's page: its ROM comes from PokeHub (cached in this browser until the admin
-// uploads a new one) and runs in the emulator.
+// uploads a new one) and runs in the emulator. A Gen 7 game takes its save instead.
 export function Play () {
   const { slug = '' } = useParams<{ slug: string }>()
   const game = useQuery({ queryKey: ['pokehub', 'games', slug], queryFn: () => fetchGame(slug) })
@@ -24,6 +26,9 @@ export function Play () {
       </div>
     )
   }
+
+  // Played on a console or in Azahar: the page takes its save instead of running it.
+  if (isGen7Game(game.data.slug)) return <Gen7GamePage game={game.data} />
 
   // Keyed by the ROM's version, so a new ROM starts a fresh emulator.
   return <GamePage key={game.data.rom?.sha256 ?? 'no-rom'} game={game.data} />

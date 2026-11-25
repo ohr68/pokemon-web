@@ -55,6 +55,9 @@ export interface Pk7 {
   // from another game (Pokémon Bank, the Poké Transporter).
   originGame: number
   heldItemId: number
+  // Which of the species' abilities: 1 or 2 for the usual ones, 4 for the hidden one.
+  abilityNumber: number
+  friendship: number
   // 0 to 24, Hardy to Quirky.
   nature: number
   // HP, Attack, Defense, Speed, Sp. Atk, Sp. Def.
@@ -121,6 +124,9 @@ export function readPk7 (stored: Uint8Array): Pk7 | 'empty' | 'skip' {
     isEgg: ((ivWord >>> 30) & 1) === 1,
     originGame: pkm.getUint8(0xDF),
     heldItemId: pkm.getUint16(0x0A, true),
+    abilityNumber: pkm.getUint8(0x15),
+    // Towards its original trainer.
+    friendship: pkm.getUint8(0xA2),
     nature: pkm.getUint8(0x1C),
     ivs: Array.from({ length: 6 }, (_, i) => (ivWord >>> (i * 5)) & 31),
     evs: Array.from({ length: 6 }, (_, i) => pkm.getUint8(0x1E + i)),
