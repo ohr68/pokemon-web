@@ -2,7 +2,8 @@
 // and the Pokémon themselves are the same in every Gen 3 game; the rest moved between
 // Ruby/Sapphire, FireRed/LeafGreen and Emerald. Positions follow the publicly documented save
 // layout. A real Ruby save confirmed Ruby/Sapphire's party, money, counters, PC boxes and items
-// pocket; its badge flags still wait on a first badge. Emerald's wait on a first real save.
+// pocket; its badge flags still wait on a first badge. A real Emerald save confirmed its party,
+// money, counters, key and items pocket; its Poké Ball pocket and badges wait on more play.
 
 import { HOENN_BADGES, KANTO_BADGES, type GameBadge } from './badges.ts'
 

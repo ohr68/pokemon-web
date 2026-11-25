@@ -92,7 +92,7 @@ describe('Sapphire', () => {
 })
 
 describe('Emerald', () => {
-  it('reads its own saves, and only reads them for now', () => {
+  it('reads its own saves', () => {
     expect(readsSaveOf('pokemon-emerald', 'BPEE')).toBe(true)
     expect(hasSaveSupport('emerald')).toBe(true)
     expect(saveFamilyOf('pokemon-emerald')).toBe('e')
@@ -103,10 +103,10 @@ describe('Emerald', () => {
     expect(() => ensureSaveFamily('ruby', 'e')).toThrow('Esse save é de Emerald, e este jogo usa saves de Ruby/Sapphire.')
   })
 
-  it('takes no Pokémon or shop items until a real save confirms its PC and bag', () => {
-    expect(transfersPokemonOf('emerald')).toBe(false)
-    expect(takesShopItems('emerald')).toBe(false)
-    expect(() => ensureTransfers('emerald')).toThrow(/nenhum Pokémon/)
+  it('moves Pokémon, takes shop items and creates them as met in Littleroot', () => {
+    expect(transfersPokemonOf('emerald')).toBe(true)
+    expect(takesShopItems('emerald')).toBe(true)
+    expect(() => ensureTransfers('emerald')).not.toThrow()
     expect(originOf('emerald')).toEqual({ originGame: 3, metLocation: 0x00 })
   })
 })

@@ -26,8 +26,7 @@ const SAVE_GAMES: Record<string, SaveGame> = {
   leafgreen: { romCode: 'BPG', originGame: 5, metLocation: PALLET_TOWN, family: 'frlg', transfers: true, items: true },
   ruby: { romCode: 'AXV', originGame: 2, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true },
   sapphire: { romCode: 'AXP', originGame: 1, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true },
-  // Read-only until a real save confirms its PC and bag.
-  emerald: { romCode: 'BPE', originGame: 3, metLocation: LITTLEROOT_TOWN, family: 'e', transfers: false, items: false }
+  emerald: { romCode: 'BPE', originGame: 3, metLocation: LITTLEROOT_TOWN, family: 'e', transfers: true, items: true }
 }
 
 // The admin form suggests slugs from the name ("Pokémon Ruby" becomes pokemon-ruby), so a
