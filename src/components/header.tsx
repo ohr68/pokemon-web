@@ -1,6 +1,8 @@
 import { Separator } from '@radix-ui/react-separator'
-import { ArrowLeftRight, Gamepad2, Home, List, Shield, ShoppingBag } from 'lucide-react'
+import { ArrowLeftRight, Gamepad2, Shield, ShoppingBag } from 'lucide-react'
 import { usePermissions } from '@/hooks/use-permissions.ts'
+import { PokeballIcon } from './icons/pokeball-icon.tsx'
+import { PokedexIcon } from './icons/pokedex-icon.tsx'
 import { ModeToggle } from './theme/theme-toggle'
 import { NavLink } from './nav-link'
 import { AccountMenu } from './account-menu'
@@ -20,11 +22,11 @@ export function Header () {
             below large screens only the icons show, and the labels stay for screen readers */}
         <nav className='order-last flex w-full items-center justify-between sm:order-none sm:w-auto sm:justify-start sm:space-x-4 lg:space-x-6'>
           <NavLink to='/'>
-            <Home className='h-5 w-5 lg:h-4 lg:w-4' />
+            <PokedexIcon className='h-5 w-5 lg:h-4 lg:w-4' />
             <span className='sr-only lg:not-sr-only'>Início</span>
           </NavLink>
           <NavLink to='/my-pokemon'>
-            <List className='h-5 w-5 lg:h-4 lg:w-4' />
+            <PokeballIcon className='h-5 w-5 lg:h-4 lg:w-4' />
             <span className='sr-only lg:not-sr-only'>Meus Pokémons</span>
           </NavLink>
           <NavLink to='/trades'>
