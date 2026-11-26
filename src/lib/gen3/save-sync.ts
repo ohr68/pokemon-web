@@ -18,6 +18,8 @@ export interface Gen3Data {
   species: Gen3Species[]
   growthRates: Record<string, number[]>
   moves: Array<{ id: number, name: string, pp: number }>
+  // Each item's number in Gen 3 games and in X to Ultra Moon; neither is PokéAPI's id.
+  items: Array<{ id: number, name: string, gen3Index: number | null, modernIndex: number | null }>
 }
 
 interface PlayerSave {
@@ -191,7 +193,7 @@ async function syncDetails (game: GameConnection, saveFile: ArrayBuffer, save: G
       pokemon: save.pokemon.flatMap((p) => {
         const catchKey = catchKeyFor(p)
         const level = levels.get(catchKey)
-        return level === undefined ? [] : [{ catchKey, level, data: p.battle }]
+        return level === undefined ? [] : [{ catchKey, level, data: { ...p.battle, heldItemNumbering: 'gen3' } }]
       })
     })
     await game.api.put('game/save/stats', readGameStats(saveFile, saveFamilyOf(game.slug)))

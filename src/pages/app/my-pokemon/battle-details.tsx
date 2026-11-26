@@ -4,6 +4,7 @@ import type { BattleData } from '@/@types/pokehub.ts'
 import { getGen3Data } from '@/lib/gen3/box-transfer.ts'
 import { BattleFact } from './battle-fact.tsx'
 import { BattleStatRow } from './battle-stat-row.tsx'
+import { displayName, heldItemLabel } from './held-item.ts'
 
 const NATURES = [
   'Hardy', 'Lonely', 'Brave', 'Adamant', 'Naughty',
@@ -33,7 +34,7 @@ export function BattleDetails ({ json }: { json: string }) {
           <BattleFact label='Natureza' value={NATURES[data.nature] ?? '?'} />
           <BattleFact label='Amizade' value={String(data.friendship)} />
           <BattleFact label='Habilidade' value={`Slot ${data.abilitySlot + 1}`} />
-          <BattleFact label='Item' value={data.heldItemId ? `#${data.heldItemId}` : 'Nenhum'} />
+          <BattleFact label='Item' value={heldItemLabel(data, gen3.data?.items)} />
           {data.stats && <BattleFact label='HP agora' value={`${data.stats.currentHp}/${data.stats.maxHp}`} />}
         </dl>
 
@@ -64,7 +65,7 @@ export function BattleDetails ({ json }: { json: string }) {
 
             return (
               <li key={move.id} className='flex justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2'>
-                <span className='truncate font-medium'>{known ? moveName(known.name) : `Golpe #${move.id}`}</span>
+                <span className='truncate font-medium'>{known ? displayName(known.name) : `Golpe #${move.id}`}</span>
                 <span className='shrink-0 tabular-nums text-muted-foreground'>{move.pp}{maxPp !== null && `/${maxPp}`} PP</span>
               </li>
             )
@@ -73,11 +74,6 @@ export function BattleDetails ({ json }: { json: string }) {
       </div>
     </div>
   )
-}
-
-// "tail-whip" reads as "Tail Whip", as in the games.
-function moveName (name: string) {
-  return name.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
 }
 
 function parse (json: string): BattleData | null {

@@ -73,10 +73,16 @@ export interface OwnedPokemonDetails {
   games: PokemonGameStatus[]
 }
 
+// "gen3": Ruby to LeafGreen's item numbers. "modern": X to Ultra Moon's.
+export type ItemNumbering = 'gen3' | 'modern'
+
 export interface BattleData {
   nature: number
   abilitySlot: number
+  // In the numbering of the games named by heldItemNumbering; 0 for none.
   heldItemId: number
+  // Missing in data synced before items had names.
+  heldItemNumbering?: ItemNumbering
   friendship: number
   moves: Array<{ id: number, pp: number, ppUps: number }>
   // HP, Attack, Defense, Speed, Sp. Atk, Sp. Def.

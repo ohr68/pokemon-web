@@ -133,6 +133,8 @@ function battleDataOf (pokemon: Gen7Pokemon) {
     // PokeHub keeps slot 0 or 1; the hidden ability (4) is kept as the first slot for now.
     abilitySlot: pokemon.abilityNumber === 2 ? 1 : 0,
     heldItemId: pokemon.heldItemId,
+    // X to Ultra Moon number items the same way.
+    heldItemNumbering: 'modern',
     friendship: pokemon.friendship,
     moves: pokemon.moves,
     ivs: pokemon.ivs,
