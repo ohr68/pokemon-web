@@ -15,6 +15,9 @@ interface SaveGame {
   // has confirmed where it keeps its PC boxes and its bag.
   transfers: boolean
   items: boolean
+  // A native 3DS port of the game (Twin Embers, Emerald 3DS): played on the console, which
+  // sends its unchanged GBA save, so its page takes saves instead of running an emulator.
+  port?: { saveFileName: string }
 }
 
 // Pallet Town in FireRed/LeafGreen's numbering, Littleroot Town in Ruby/Sapphire/Emerald's.
@@ -26,7 +29,11 @@ const SAVE_GAMES: Record<string, SaveGame> = {
   leafgreen: { romCode: 'BPG', originGame: 5, metLocation: PALLET_TOWN, family: 'frlg', transfers: true, items: true },
   ruby: { romCode: 'AXV', originGame: 2, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true },
   sapphire: { romCode: 'AXP', originGame: 1, metLocation: LITTLEROOT_TOWN, family: 'rs', transfers: true, items: true },
-  emerald: { romCode: 'BPE', originGame: 3, metLocation: LITTLEROOT_TOWN, family: 'e', transfers: true, items: true }
+  emerald: { romCode: 'BPE', originGame: 3, metLocation: LITTLEROOT_TOWN, family: 'e', transfers: true, items: true },
+  // The ports write FireRed's and Emerald's own origin numbers. Nothing goes into their saves
+  // yet: the console writes them, once the 3DS app can (phase 18d).
+  'twin-embers': { romCode: 'BPR', originGame: 4, metLocation: PALLET_TOWN, family: 'frlg', transfers: false, items: false, port: { saveFileName: 'twinembers.sav' } },
+  'emerald-3ds': { romCode: 'BPE', originGame: 3, metLocation: LITTLEROOT_TOWN, family: 'e', transfers: false, items: false, port: { saveFileName: 'emerald3ds.sav' } }
 }
 
 // The admin form suggests slugs from the name ("Pokémon Ruby" becomes pokemon-ruby), so a
@@ -58,6 +65,11 @@ export function originOf (slug: string): { originGame: number, metLocation: numb
   const game = saveGameOf(slug)
   if (!game) throw new Error(`PokeHub doesn't read ${slug} saves.`)
   return { originGame: game.originGame, metLocation: game.metLocation }
+}
+
+/** The save file's name when this game is a 3DS port played on the console; null otherwise. */
+export function portSaveFileOf (slug: string): string | null {
+  return saveGameOf(slug)?.port?.saveFileName ?? null
 }
 
 /** Whether PokeHub reads this game's save. */

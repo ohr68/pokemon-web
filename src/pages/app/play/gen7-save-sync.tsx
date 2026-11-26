@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Gamepad2, Link2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { connectGame, type ConnectedGame } from '@/lib/game-connection.ts'
-import { downloadBackup, listBackups, type SyncProgress, type SyncResult } from '@/lib/gen3/save-sync.ts'
+import { portSaveFileOf } from '@/lib/gen3/save-games.ts'
+import { downloadBackup, listBackups, syncGameSave, type SyncProgress, type SyncResult } from '@/lib/gen3/save-sync.ts'
 import { findUnsyncedConsoleBackup, markConsoleBackupSynced, readSyncedConsoleBackup } from '@/lib/gen7/console-backups.ts'
 import { syncGen7Save } from '@/lib/gen7/save-sync.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
@@ -14,11 +15,13 @@ import { saveBackupsQueryKey } from './save-query-keys.ts'
 import { SyncResultSummary } from './sync-result-summary.tsx'
 import { useGameUser } from './use-game-user.ts'
 
-// A Gen 7 game's save, uploaded by the player or sent by the PokeHub Sync app on a 3DS: the game
+// A 3DS game's save, uploaded by the player or sent by the PokeHub Sync app on a 3DS: the game
 // runs elsewhere, so PokeHub reads the save it's given, signed in as that game, and never
-// changes it.
+// changes it. A GBA game's 3DS port sends its GBA save, read like the browser's GBA games.
 export function Gen7SaveSync ({ game: details }: { game: ConnectedGame }) {
   const game = connectGame(details)
+  const portSaveFile = portSaveFileOf(game.slug)
+  const syncSave = portSaveFile ? syncGameSave : syncGen7Save
   const { user, isChecked } = useGameUser(game)
   const [isConnecting, setIsConnecting] = useState(false)
   const [progress, setProgress] = useState<SyncProgress | null>(null)
@@ -44,7 +47,7 @@ export function Gen7SaveSync ({ game: details }: { game: ConnectedGame }) {
     setProgress({ done: 0, total: 0 })
 
     try {
-      setResult(await syncGen7Save(game, await load(), setProgress))
+      setResult(await syncSave(game, await load(), setProgress))
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: saveBackupsQueryKey(game) }),
         queryClient.invalidateQueries({ queryKey: ['pokehub'] })
@@ -56,7 +59,7 @@ export function Gen7SaveSync ({ game: details }: { game: ConnectedGame }) {
     } finally {
       setProgress(null)
     }
-  }, [game, queryClient])
+  }, [game, queryClient, syncSave])
 
   // A save the 3DS app sent since the last sync is synced as the page opens, or when the player
   // comes back to the tab (the backups are fetched again then). Each one is tried once per visit.
@@ -105,7 +108,7 @@ export function Gen7SaveSync ({ game: details }: { game: ConnectedGame }) {
                 <label className='cursor-pointer'>
                   <Upload className='size-4' />
                   Carregar save
-                  {/* The game's save is a file named "main", with no extension. */}
+                  {/* A 3DS game's save is a file named "main", with no extension. */}
                   <input type='file' onChange={handleFile} disabled={progress !== null} className='sr-only' />
                 </label>
               </Button>
@@ -118,8 +121,12 @@ export function Gen7SaveSync ({ game: details }: { game: ConnectedGame }) {
         </div>
 
         <p className='text-sm text-muted-foreground'>
-          Mande o save pelo app PokeHub Sync no 3DS e ele é sincronizado aqui ao abrir esta página. Ou envie o arquivo <code>main</code> do
-          jogo: copie com o Checkpoint ou o JKSM no console, ou pegue na pasta de saves do Azahar. O PokeHub só lê o save, sem alterá-lo.
+          Mande o save pelo app PokeHub Sync no 3DS e ele é sincronizado aqui ao abrir esta página. Ou envie o arquivo{' '}
+          <code>{portSaveFile ?? 'main'}</code>{' '}
+          {portSaveFile
+            ? 'do jogo, que fica no cartão SD do console.'
+            : 'do jogo: copie com o Checkpoint ou o JKSM no console, ou pegue na pasta de saves do Azahar.'}
+          {' '}O PokeHub só lê o save, sem alterá-lo.
         </p>
 
         {result && consoleBackupDate && (

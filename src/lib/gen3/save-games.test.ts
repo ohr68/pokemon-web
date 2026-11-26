@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ensureSaveFamily, ensureTransfers, hasSaveSupport, isFromOtherGame, originOf, readsSaveOf, saveFamilyOf, takesShopItems, transfersPokemonOf } from './save-games.ts'
+import { ensureSaveFamily, ensureTransfers, hasSaveSupport, isFromOtherGame, originOf, portSaveFileOf, readsSaveOf, saveFamilyOf, takesShopItems, transfersPokemonOf } from './save-games.ts'
 
 describe('readsSaveOf', () => {
   it('reads a listed game\'s save, in any region', () => {
@@ -108,5 +108,22 @@ describe('Emerald', () => {
     expect(takesShopItems('emerald')).toBe(true)
     expect(() => ensureTransfers('emerald')).not.toThrow()
     expect(originOf('emerald')).toEqual({ originGame: 3, metLocation: 0x00 })
+  })
+})
+
+describe('3DS ports', () => {
+  it('names the save file the console keeps', () => {
+    expect(portSaveFileOf('twin-embers')).toBe('twinembers.sav')
+    expect(portSaveFileOf('emerald-3ds')).toBe('emerald3ds.sav')
+    expect(portSaveFileOf('firered')).toBeNull()
+  })
+
+  it('reads them like the game they port, and writes nothing into them yet', () => {
+    expect(saveFamilyOf('twin-embers')).toBe('frlg')
+    expect(saveFamilyOf('emerald-3ds')).toBe('e')
+    expect(isFromOtherGame('twin-embers', { originGame: 4 })).toBe(false)
+    expect(isFromOtherGame('emerald-3ds', { originGame: 3 })).toBe(false)
+    expect(transfersPokemonOf('twin-embers')).toBe(false)
+    expect(takesShopItems('emerald-3ds')).toBe(false)
   })
 })

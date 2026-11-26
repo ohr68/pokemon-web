@@ -4,6 +4,7 @@ import { PageLoading } from '@/components/page-loading.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { fetchGame } from '@/api/pokehub/games.ts'
 import { getProblem } from '@/lib/pokehub-api.ts'
+import { portSaveFileOf } from '@/lib/gen3/save-games.ts'
 import { isConsoleGame } from '@/lib/gen7/save-games.ts'
 import { GamePage } from './game-page.tsx'
 import { Gen7GamePage } from './gen7-game-page.tsx'
@@ -27,8 +28,9 @@ export function Play () {
     )
   }
 
-  // Played on a console or in Azahar: the page takes its save instead of running it.
-  if (isConsoleGame(game.data.slug)) return <Gen7GamePage game={game.data} />
+  // Played on a console or in Azahar (a 3DS game, or a GBA game's 3DS port): the page takes
+  // its save instead of running it.
+  if (isConsoleGame(game.data.slug) || portSaveFileOf(game.data.slug)) return <Gen7GamePage game={game.data} />
 
   // Keyed by the ROM's version, so a new ROM starts a fresh emulator.
   return <GamePage key={game.data.rom?.sha256 ?? 'no-rom'} game={game.data} />
