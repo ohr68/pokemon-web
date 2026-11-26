@@ -125,8 +125,8 @@ export function readPk7 (stored: Uint8Array): Pk7 | 'empty' | 'skip' {
     originGame: pkm.getUint8(0xDF),
     heldItemId: pkm.getUint16(0x0A, true),
     abilityNumber: pkm.getUint8(0x15),
-    // Towards its original trainer.
-    friendship: pkm.getUint8(0xA2),
+    // Towards whoever has it now: its original trainer, or (after a trade) the one handling it.
+    friendship: pkm.getUint8(pkm.getUint8(0x93) === 0 ? 0xCA : 0xA2),
     nature: pkm.getUint8(0x1C),
     ivs: Array.from({ length: 6 }, (_, i) => (ivWord >>> (i * 5)) & 31),
     evs: Array.from({ length: 6 }, (_, i) => pkm.getUint8(0x1E + i)),

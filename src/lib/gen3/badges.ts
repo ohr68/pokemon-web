@@ -26,12 +26,24 @@ export const HOENN_BADGES: readonly GameBadge[] = [
   { code: 'rain', name: 'Insígnia da Chuva' }
 ]
 
+// X and Y's, in the order the save's flags keep them.
+export const KALOS_BADGES: readonly GameBadge[] = [
+  { code: 'bug', name: 'Insígnia do Inseto' },
+  { code: 'cliff', name: 'Insígnia do Penhasco' },
+  { code: 'rumble', name: 'Insígnia do Estrondo' },
+  { code: 'plant', name: 'Insígnia da Planta' },
+  { code: 'voltage', name: 'Insígnia da Voltagem' },
+  { code: 'fairy', name: 'Insígnia da Fada' },
+  { code: 'psychic', name: 'Insígnia Psíquica' },
+  { code: 'iceberg', name: 'Insígnia do Iceberg' }
+]
+
 /**
  * The badge set a game reported, when its badges show which region it is. With none earned
  * yet, every region fits, so there's no telling.
  */
 export function findBadgeSet (codes: string[], total: number): readonly GameBadge[] | null {
-  const fits = [KANTO_BADGES, HOENN_BADGES].filter((set) =>
+  const fits = [KANTO_BADGES, HOENN_BADGES, KALOS_BADGES].filter((set) =>
     set.length === total && codes.every((code) => set.some((b) => b.code === code)))
 
   return fits.length === 1 ? fits[0] : null
